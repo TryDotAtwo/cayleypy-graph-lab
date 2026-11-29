@@ -191,6 +191,8 @@
       const route = graph.puzzle.solve(start);
       if (route && (!steps || route.length + 1 < steps.length)) {
         steps = ExhibitMoves.replay(graph, start, route.map(index => graph.generator_names[index]));
+      } else if (!route && graph.id === "hanoi") {
+        failure = "The computed route is too long to play here. Try a position closer to the goal.";
       }
     }
     if (!steps && graph.generator_permutations?.length) {
@@ -413,7 +415,6 @@
   function syncProjectionButtons() {
     for (const button of projectionButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.overviewProjection === projection));
-      if (button.dataset.overviewProjection === "2d") button.textContent = activeGraph().puzzle ? "Net" : "2D";
     }
   }
   $("viewPosition").addEventListener("click", () => setView("puzzle"));

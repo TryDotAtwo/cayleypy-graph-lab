@@ -720,6 +720,7 @@ window.Puzzle3d = (() => {
     mount,
     dispose,
     drawThumbnail,
+    geometryFor: modelFor,
     resize: () => current?.resize(),
     refresh: () => current?.refresh(),
     isActive: () => !!current,

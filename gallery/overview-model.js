@@ -2,18 +2,17 @@
 window.GalleryOverviewModel = (() => {
   "use strict";
 
-  const VERTEX_THRESHOLD = 2000;
-  const DEFAULT_VERTEX_LIMIT = VERTEX_THRESHOLD - 1;
+  const VERTEX_THRESHOLD = 10_000;
   const stateKey = state => state.join(",");
 
-  async function build(graph, start, {maxVertices = DEFAULT_VERTEX_LIMIT, signal} = {}) {
+  async function build(graph, start, {maxVertices = VERTEX_THRESHOLD, signal} = {}) {
     if (signal?.aborted) return null;
     const vertexLimit = Number.isFinite(maxVertices) ?
-      Math.max(1, Math.min(DEFAULT_VERTEX_LIMIT, Math.floor(maxVertices))) : DEFAULT_VERTEX_LIMIT;
+      Math.max(1, Math.min(VERTEX_THRESHOLD, Math.floor(maxVertices))) : VERTEX_THRESHOLD;
     // Changing an exhibit can replace its generators while this build is yielding.
     const {id, kind, generator_names, generator_permutations, puzzle} = graph;
     const moves = {id, kind, generator_names, generator_permutations, puzzle};
-    const degree = ExhibitMoves.available(moves);
+    const allGenerators = Array.from({length: ExhibitMoves.available(moves)}, (_, index) => index);
     const root = {id: 0, state: start.slice(), depth: 0, parent: -1, generator: -1};
     const nodes = [root];
     const ids = new Map([[stateKey(root.state), 0]]);
@@ -37,11 +36,12 @@ window.GalleryOverviewModel = (() => {
     while (layerStart < nodes.length) {
       const layerEnd = nodes.length;
       const nextDepth = layerCounts.length;
-      let draft = {ids: new Map(), nodes: [], edges: new Set()};
-      let excluded = null;
+      const layerIds = new Map();
+      let draft = {nodes: [], edges: new Set()};
       for (let head = layerStart; head < layerEnd; head++) {
         const node = nodes[head];
-        for (let generator = 0; generator < degree; generator++) {
+        const generators = puzzle?.legal?.(node.state) ?? allGenerators;
+        for (const generator of generators) {
           if ((movesExamined & 127) === 0 && performance.now() - sliceStart >= 7) {
             await new Promise(resolve => setTimeout(resolve, 0));
             if (signal?.aborted) return null;
@@ -56,34 +56,33 @@ window.GalleryOverviewModel = (() => {
             connect(head, accepted);
             continue;
           }
-          if (excluded) {
-            excluded.add(key);
+          if (!draft) {
+            layerIds.set(key, null);
             continue;
           }
-          let target = draft.ids.get(key);
+          let target = layerIds.get(key);
           if (target === undefined) {
             target = layerEnd + draft.nodes.length;
             if (target === vertexLimit) {
-              // This layer will not fit. Keep only the keys needed for its exact
-              // distinct count and still record edges within the accepted ball.
-              excluded = new Set(draft.ids.keys());
-              excluded.add(key);
+              // Reuse the draft's key index to count the whole overflow layer.
+              // Its states and edges will not appear in the accepted ball.
+              layerIds.set(key, null);
               draft = null;
               continue;
             }
-            draft.ids.set(key, target);
+            layerIds.set(key, target);
             draft.nodes.push({id: target, state, depth: nextDepth, parent: head, generator});
           }
           draft.edges.add(head * vertexLimit + target);
         }
       }
-      if (excluded) {
-        nextLayerCount = excluded.size;
+      if (!draft) {
+        nextLayerCount = layerIds.size;
         break;
       }
       if (!draft.nodes.length) break;
       nodes.push(...draft.nodes);
-      for (const [key, id] of draft.ids) ids.set(key, id);
+      for (const [key, id] of layerIds) ids.set(key, id);
       for (const edge of draft.edges) connect(Math.floor(edge / vertexLimit), edge % vertexLimit);
       layerCounts.push(draft.nodes.length);
       layerEnds.push(nodes.length);

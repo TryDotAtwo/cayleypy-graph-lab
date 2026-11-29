@@ -12,7 +12,7 @@
   }
 
   const graphs = [
-    entry("hanoi", "Tower of Hanoi", window.GalleryHanoi, [3, 1, 10, "Disks"], [3, 3, 6, "Pegs"],
+    entry("hanoi", "Tower of Hanoi", window.GalleryHanoi, [3, 1, 20, "Disks"], [3, 3, 20, "Pegs"],
       "Move a top disk onto a larger disk or an empty peg.",
       "Each vertex assigns every disk to a peg. With three pegs, the net repeats in three corners as the disk count grows."),
     entry("knight", "Knight’s moves", window.GalleryKnight, [8, 4, 20, "Rows"], [8, 4, 20, "Columns"],

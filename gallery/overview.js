@@ -9,105 +9,56 @@ window.GalleryOverview = (() => {
   const stateKey = state => state.join(",");
   const formatCount = new Intl.NumberFormat("en");
 
-  function layout(model, width, height) {
-    const depth = model.depthReached;
-    const sparse = model.nodes.length <= MAX_STATE_CARDS;
-    const rings = Array.from({length: depth + 1}, () => []);
-    for (const node of model.nodes) rings[node.depth].push(node);
-    const center = {x: width / 2, y: height / 2, angle: -Math.PI / 2};
-    const radius = Math.max(1, Math.min(width, height) / 2 - (sparse ? 23 : 12));
-    const points = [center];
-    const boundaries = [0];
-    const total = model.nodes.length - 1;
-    let cumulative = 0;
-    for (let level = 1; level <= depth; level++) {
-      const ring = rings[level];
-      const inside = boundaries.at(-1);
-      cumulative += ring.length;
-      const outside = radius * (0.52 * level / depth + 0.48 * Math.sqrt(cumulative / total));
-      boundaries.push(outside);
-      const middle = (inside + outside) / 2;
-      const thickness = outside - inside;
-      const rowCount = sparse ? 1 : Math.max(1, Math.round(Math.sqrt(ring.length * thickness / (TAU * middle))));
-      const rows = sparse && rowCount === 1 ? [inside + thickness * .9] :
-        Array.from({length: rowCount}, (_, i) => inside + thickness * (i + .65) / (rowCount + .3));
-      const weight = rows.reduce((sum, r) => sum + r, 0);
-      const slots = [];
-      let accounting = 0;
-      for (let row = 0; row < rows.length; row++) {
-        const extent = rows[row];
-        const count = (row === rows.length - 1) ? ring.length - slots.length :
-          Math.round(ring.length * (accounting + extent) / weight) - slots.length;
-        for (let i = 0; i < count; i++) {
-          slots.push({angle: TAU * (i + row / rows.length) / count, radius: extent});
-        }
-        accounting += extent;
+  function fit(coordinates, bounds, dimensions, scaleFor, offset) {
+    const low = Array(dimensions).fill(Infinity);
+    const high = Array(dimensions).fill(-Infinity);
+    for (const point of bounds) {
+      for (let axis = 0; axis < dimensions; axis++) {
+        const value = point[axis] ?? 0;
+        low[axis] = Math.min(low[axis], value);
+        high[axis] = Math.max(high[axis], value);
       }
-      slots.sort((a, b) => a.angle - b.angle);
-      ring.sort((a, b) => points[a.parent].angle - points[b.parent].angle);
-      let sine = 0, cosine = 0;
-      for (let i = 0; i < ring.length; i++) {
-        const delta = points[ring[i].parent].angle - slots[i].angle;
-        sine += Math.sin(delta);
-        cosine += Math.cos(delta);
+    }
+    const mid = low.map((value, axis) => (value + high[axis]) / 2);
+    const scale = scaleFor(low, high, mid);
+    const project = point => {
+      const [x, y, z = 0] = mid.map((value, axis) => ((point[axis] ?? 0) - value) * scale);
+      return {x: x + offset[0], y: y + offset[1], z};
+    };
+    return coordinates.map(project);
+  }
+
+  function netProjection({net, netGuides = [], netBounds = []}, end, width, height) {
+    const visible = net.slice(0, end);
+    const guides = netGuides.flat();
+    const projected = fit([...visible, ...guides], [...visible, ...guides, ...netBounds], 2, (low, high) =>
+      Math.min((width - 30) / (high[0] - low[0] || 1), (height - 30) / (high[1] - low[1] || 1)),
+    [width / 2, height / 2]);
+    const points = projected.slice(0, end);
+    let offset = end;
+    return {points, center: points[0], guides: netGuides.map(line => {
+      const start = offset;
+      offset += line.length;
+      return projected.slice(start, offset);
+    })};
+  }
+
+  function spatialLayout({solid, solidGuides = []}, end) {
+    const visible = solid.slice(0, end);
+    const points = [...visible, ...solidGuides.flat()];
+    const projected = fit(points, points, 3, (_, _high, mid) => {
+      let radius = 0;
+      for (const [x, y, z = 0] of points) {
+        radius = Math.max(radius, Math.hypot(x - mid[0], y - mid[1], z - mid[2]));
       }
-      const offset = level === 1 ? -Math.PI / 2 : Math.atan2(sine, cosine);
-      ring.forEach((node, i) => {
-        const {radius: r, angle} = slots[i];
-        const theta = angle + offset;
-        points[node.id] = {angle: (theta + TAU) % TAU, x: center.x + r * Math.cos(theta), y: center.y + r * Math.sin(theta)};
-      });
-    }
-    return {points, center, boundaries};
-  }
-
-  function netCoordinates(model, puzzle, spatial) {
-    const position = spatial ? puzzle.layout3D ?? puzzle.layout3d ?? puzzle.layout : puzzle.layout;
-    let coordinates;
-    if (position) {
-      coordinates = model.nodes.map(node => position(node.state));
-    } else {
-      const layers = Array.from({length: model.depthReached + 1}, () => []);
-      for (const node of model.nodes) layers[node.depth].push(node);
-      coordinates = [];
-      layers.forEach((layer, depth) => {
-        const columns = Math.max(1, Math.ceil(Math.sqrt(layer.length / layers.length)));
-        const rows = Math.ceil(layer.length / columns);
-        layer.forEach(({id}, index) => {
-          const column = index % columns;
-          const row = Math.floor(index / columns);
-          coordinates[id] = [
-            ((depth + .16 + .68 * (column + .5) / columns) / layers.length) * 2 - 1,
-            rows === 1 ? 0 : row / (rows - 1) * 1.7 - .85,
-            spatial ? .6 * (row % 2 - .5) + .22 * (column % 2 - .5) : 0
-          ];
-        });
-      });
-    }
-    return coordinates.map(([x, y, z = 0]) => ({x, y, z: spatial ? z : 0}));
-  }
-
-  function centerCoordinates(points, radius) {
-    const axes = ["x", "y", "z"];
-    const center = axes.map(axis => {
-      const values = points.map(point => point[axis]);
-      return (Math.max(...values) + Math.min(...values)) / 2;
-    });
-    const centered = points.map(({x, y, z}) => ({x: x - center[0], y: y - center[1], z: z - center[2]}));
-    const scale = radius / (Math.max(...centered.map(({x, y, z}) => Math.hypot(x, y, z))) || 1);
-    return centered.map(({x, y, z}) => ({x: x * scale, y: y * scale, z: z * scale}));
-  }
-
-  function projectNet(model, puzzle, width, height) {
-    const coordinates = netCoordinates(model, puzzle, false);
-    const xs = coordinates.map(({x}) => x);
-    const ys = coordinates.map(({y}) => y);
-    const x0 = (Math.max(...xs) + Math.min(...xs)) / 2;
-    const y0 = (Math.max(...ys) + Math.min(...ys)) / 2;
-    const scale = Math.min(Math.max(1, width - 48) / (Math.max(...xs) - Math.min(...xs) || .001),
-      Math.max(1, height - 48) / (Math.max(...ys) - Math.min(...ys) || .001));
-    const points = coordinates.map(({x, y}) => ({x: width / 2 + (x - x0) * scale, y: height / 2 + (y - y0) * scale}));
-    return {points, center: points[0], boundaries: []};
+      return 1 / (radius || 1);
+    }, [0, 0]);
+    let offset = end;
+    return {positions: projected.slice(0, end), guides: solidGuides.map(line => {
+      const start = offset;
+      offset += line.length;
+      return projected.slice(start, offset);
+    })};
   }
 
   function dot(path, point, radius) {
@@ -191,10 +142,12 @@ window.GalleryOverview = (() => {
     const end = graph.layerEnds[distance];
     const nodes = graph.nodes.slice(0, end);
     const all = graph.edges.filter(({source, target}) => source !== target && source < end && target < end);
-    if (all.length <= MAX_DRAWN_EDGES) return {nodes, edges: all, depthReached: distance, sampled: false};
+    // Keep every edge of sparse graphs, even with 10,000 vertices.
+    const edgeLimit = Math.max(MAX_DRAWN_EDGES, Math.ceil(end * 1.5));
+    if (all.length <= edgeLimit) return {nodes, edges: all, depthReached: distance, sampled: false};
     const tree = [], cross = [];
     for (const edge of all) (parentEdge(nodes, edge) ? tree : cross).push(edge);
-    const take = MAX_DRAWN_EDGES - tree.length;
+    const take = edgeLimit - tree.length;
     // Retain a route to every vertex, then sample cross-edges across the whole list.
     for (let i = 0; i < take; i++) tree.push(cross[Math.floor((i + .5) * cross.length / take)]);
     return {nodes, edges: tree, depthReached: distance, sampled: true};
@@ -237,15 +190,19 @@ window.GalleryOverview = (() => {
     const note = document.createElement("p");
     note.className = "overview-note";
     note.setAttribute("role", "status");
-    host.append(toolbar, canvas, note);
+    const footer = document.createElement("div"), caption = document.createElement("span");
+    footer.className = "overview-footer";
+    caption.className = "overview-layout";
+    footer.append(note, caption);
+    host.append(toolbar, canvas, footer);
 
     const ctx = canvas.getContext("2d");
     const layer = document.createElement("canvas");
     const background = layer.getContext("2d");
     const touch = matchMedia("(hover: none)");
-    let graph, origin, originKey, generators, fullModel, model, build, geometry, colors;
+    let graph, origin, originKey, generators, fullModel, model, placement, build, geometry, colors;
     let baseWidth = 0, baseHeight = 0, focusId = 0, goalId = -1, frame = 0;
-    let requestedDepth = 1, cards = [];
+    let requestedDepth, cards = [];
     let projection = "2d", spatial, yaw = .45, pitch = -.27, cameraFrame = 0;
     let drag = null, ignoreClick = false;
 
@@ -253,7 +210,7 @@ window.GalleryOverview = (() => {
       const style = getComputedStyle(host);
       const get = name => style.getPropertyValue("--" + name).trim();
       return {
-        ring: get("overview-ring"), band: get("overview-band"), edge: get("overview-edge"),
+        guide: get("overview-guide"), edge: get("overview-edge"),
         tree: get("overview-tree"), dot: get("overview-dot"), goal: get("overview-goal"),
         ink: get("ink"), surface: get("gallery-surface"), accent: get("accent"),
         card: get("paper"), cardEdge: get("gallery-edge"),
@@ -261,29 +218,16 @@ window.GalleryOverview = (() => {
     }
 
     function paintGuides() {
-      const {center, boundaries, guides} = geometry;
-      background.fillStyle = colors.band;
-      background.strokeStyle = colors.ring;
-      background.lineWidth = .8;
-      for (let i = 0; i < boundaries.length; i++) {
-        if (!boundaries[i]) continue;
-        const ring = new Path2D();
-        const radius = boundaries[i];
-        dot(ring, center, radius);
-        if (guides ? i === boundaries.length - 1 : i % 2 !== 0) {
-          const inner = boundaries[i - 1];
-          if (inner && !guides) dot(ring, center, inner);
-          background.fill(ring, "evenodd");
-        }
-        background.stroke(ring);
-      }
-      if (!guides) return;
+      const {guides} = geometry;
+      if (!guides.length) return;
       const front = new Path2D(), back = new Path2D();
       for (const guide of guides) {
         for (let i = 1; i < guide.length; i++) {
           segment(guide[i - 1].z + guide[i].z >= 0 ? front : back, guide[i - 1], guide[i]);
         }
       }
+      background.strokeStyle = colors.guide;
+      background.lineWidth = 1;
       background.globalAlpha = .45;
       background.stroke(back);
       background.globalAlpha = 1;
@@ -300,7 +244,9 @@ window.GalleryOverview = (() => {
       const opacity = projection === "3d" ? [.28, .6, 1] : [1];
       const groups = opacity.map(() => ({links: new Path2D(), tree: new Path2D(), arrows: new Path2D(), dots: new Path2D()}));
       const diskEdges = new Map();
+      const diskCrossEdges = new Map();
       const edgeColor = graph.puzzle?.edgeColor;
+      const denseHanoi = graph.id === "hanoi" && graph.ui.k > 3 && points.length > 700;
       const dark = document.documentElement.dataset.theme === "dark";
       const groupAt = z => groups.length === 1 ? groups[0] : groups[z < -.2 ? 0 : z > .2 ? 2 : 1];
       for (const {source, target, bidirectional} of model.edges) {
@@ -309,14 +255,15 @@ window.GalleryOverview = (() => {
         const group = groupAt((a.z + b.z) / 2);
         const color = edgeColor?.(model.nodes[source].state, model.nodes[target].state, dark);
         if (color) {
-          if (!diskEdges.has(color)) diskEdges.set(color, new Path2D());
-          segment(diskEdges.get(color), a, b);
+          const paths = denseHanoi && !primary ? diskCrossEdges : diskEdges;
+          if (!paths.has(color)) paths.set(color, new Path2D());
+          segment(paths.get(color), a, b);
         } else segment(primary ? group.tree : group.links, a, b);
         if (points.length <= 90 && !bidirectional) {
           arrow(group.arrows, cardEndpoint(a, b, cards[source]), cardEndpoint(b, a, cards[target]), 4);
         }
       }
-      let radius = points.length > 750 ? 1.45 : points.length > 230 ? 2 : points.length > 70 ? 2.6 : 3.7;
+      let radius = points.length > 2500 ? 1 : points.length > 750 ? 1.45 : points.length > 230 ? 2 : points.length > 70 ? 2.6 : 3.7;
       if (graph.id === "hanoi" && graph.ui.k === 3 && projection === "2d" && model.edges.length) {
         const {source, target} = model.edges[0];
         const a = points[source], b = points[target];
@@ -329,6 +276,11 @@ window.GalleryOverview = (() => {
       const linkOpacity = points.length > 700 ? .24 : points.length > 230 ? .45 : 1;
       const treeOpacity = points.length > 700 ? .55 : points.length > 230 ? .68 : 1;
       background.lineWidth = points.length > 230 ? .65 : 1;
+      for (const [color, path] of diskCrossEdges) {
+        background.globalAlpha = linkOpacity * .48;
+        background.strokeStyle = color;
+        background.stroke(path);
+      }
       for (const [color, path] of diskEdges) {
         background.globalAlpha = treeOpacity;
         background.strokeStyle = color;
@@ -428,9 +380,7 @@ window.GalleryOverview = (() => {
     }
 
     function projectSpatial() {
-      if (!spatial) spatial = graph.puzzle ?
-        {positions: centerCoordinates(netCoordinates(model, graph.puzzle, true), 1), shells: []} :
-        GalleryOverview3d.place(model);
+      spatial ??= spatialLayout(placement, model.nodes.length);
       geometry = GalleryOverview3d.project(spatial, baseWidth, baseHeight, yaw, pitch);
     }
 
@@ -458,7 +408,7 @@ window.GalleryOverview = (() => {
       ctx.setTransform(sx, 0, 0, sy, 0, 0);
       background.setTransform(sx, 0, 0, sy, 0, 0);
       if (projection === "3d") projectSpatial();
-      else geometry = graph.puzzle ? projectNet(model, graph.puzzle, width, height) : layout(model, width, height);
+      else geometry = netProjection(placement, model.nodes.length, width, height);
       paintBase();
     }
 
@@ -515,13 +465,18 @@ window.GalleryOverview = (() => {
 
     function showDistance() {
       if (!fullModel) return;
-      const distance = Math.min(requestedDepth, fullModel.depthReached);
+      const initialDepth = graph.puzzle || (fullModel.complete && fullModel.nodes.length <= 120) ?
+        fullModel.depthReached : 1;
+      const distance = Math.min(requestedDepth ?? initialDepth, fullModel.depthReached);
       focus(0);
       model = visibleLayer(fullModel, distance);
       spatial = null;
       const goalKey = stateKey(graph.central_state.flat());
       goalId = model.nodes.findIndex(node => stateKey(node.state) === goalKey);
-      count.textContent = `${formatCount.format(model.nodes.length)} ${model.nodes.length === 1 ? "state" : "states"}`;
+      const shown = formatCount.format(model.nodes.length);
+      const total = placement.totalStates ?? (fullModel.complete ? fullModel.nodes.length : null);
+      count.textContent = total > model.nodes.length ? `${shown} / ${formatCount.format(total)} states` :
+        `${shown} ${model.nodes.length === 1 ? "state" : "states"}`;
       const last = distance === fullModel.depthReached;
       const next = last ? fullModel.nextLayerCount : fullModel.layerCounts[distance + 1];
       scope.textContent = next ?
@@ -530,7 +485,7 @@ window.GalleryOverview = (() => {
       const threshold = formatCount.format(GalleryOverviewModel.VERTEX_THRESHOLD);
       const capped = last && fullModel.limit === "vertices";
       constraints.textContent = [
-        capped && `Next layer hits the ${threshold}-state limit`,
+        capped && `Next layer exceeds the ${threshold}-state limit`,
         model.sampled && "Edges sampled"
       ].filter(Boolean).join(" · ");
       const moves = `${distance} ${distance === 1 ? "move" : "moves"}`;
@@ -554,12 +509,16 @@ window.GalleryOverview = (() => {
       count.textContent = "Mapping states…";
       scope.textContent = "";
       constraints.textContent = "";
+      caption.textContent = "";
       depthLabel.textContent = "";
       ctx?.clearRect(0, 0, baseWidth, baseHeight);
       try {
         const result = await GalleryOverviewModel.build(graph, origin, {signal: request.signal});
         if (!result || request.signal.aborted) return;
+        placement = GalleryGraphLayouts.place(graph, result);
+        if (!placement) throw new Error("Missing graph layout for " + graph.id);
         fullModel = result;
+        caption.textContent = placement.caption;
         showDistance();
       } catch (error) {
         if (!request.signal.aborted) {
@@ -636,8 +595,7 @@ window.GalleryOverview = (() => {
         const key = stateKey(state);
         const nextMoves = nextGraph.puzzle ?? nextGraph.generator_permutations;
         if (graph === nextGraph && originKey === key && generators === nextMoves) return;
-        if (nextGraph.puzzle && generators !== nextMoves) requestedDepth = Infinity;
-        else if (graph?.puzzle && !nextGraph.puzzle) requestedDepth = 1;
+        if (graph?.id !== nextGraph.id) requestedDepth = undefined;
         graph = nextGraph;
         generators = nextMoves;
         origin = state.slice();

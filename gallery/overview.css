@@ -1,6 +1,5 @@
 .state-overview {
-  --overview-ring: #77689245;
-  --overview-band: #9581c415;
+  --overview-guide: #77689245;
   --overview-edge: #78658c50;
   --overview-tree: #715a9257;
   --overview-dot: #6a5489;
@@ -14,8 +13,7 @@
   color: var(--ink);
 }
 [data-theme="dark"] .state-overview {
-  --overview-ring: #cdb9eb36;
-  --overview-band: #b094db14;
+  --overview-guide: #cdb9eb36;
   --overview-edge: #c2a8e43f;
   --overview-tree: #c4a2e762;
   --overview-dot: #cab5e9;
@@ -23,7 +21,7 @@
 }
 .overview-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
 .overview-stats { min-width: 0; }
-.overview-count { display: block; font-size: 14px; font-weight: 675; }
+.overview-count { display: block; font-size: 14px; font-weight: 675; overflow-wrap: anywhere; }
 .overview-scope, .overview-constraints { display: block; color: var(--muted); font-size: 11px; line-height: 1.3; text-wrap: pretty; }
 .overview-distance {
   display: grid;
@@ -45,6 +43,8 @@
 .state-overview[data-projection="3d"] .overview-canvas[data-dragging] { cursor: grabbing; }
 .state-overview:not([data-projection="3d"]) .overview-canvas[data-has-target] { cursor: pointer; }
 .overview-canvas:focus-visible { outline-offset: -1px; }
+.overview-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.overview-layout { color: var(--muted); font-size: 11px; line-height: 1.3; text-wrap: pretty; }
 .overview-note { min-height: 1.3em; color: var(--muted); font: 11px/1.3 var(--mono); text-wrap: pretty; }
 .overview-note.is-preview { color: var(--accent); font-weight: 680; }
 @media (pointer: coarse) {

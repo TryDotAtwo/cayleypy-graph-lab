@@ -83,6 +83,7 @@ window.ExhibitMoves = (() => {
   }
 
   function legal(graph, state) {
+    if (graph.puzzle?.legal) return graph.puzzle.legal(state);
     const ids = Array.from({length: available(graph)}, (_, index) => index);
     return graph.puzzle ? ids.filter(index => apply(graph, state, index)) : ids;
   }
