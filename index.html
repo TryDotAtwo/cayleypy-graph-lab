@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lab-modes.css?v=two-views">
   <link rel="stylesheet" href="project-guide.css">
-  <link rel="stylesheet" href="graph-views.css?v=preview">
+  <link rel="stylesheet" href="graph-views.css?v=random-walk">
   <link rel="stylesheet" href="hanoi-board.css?v=preview">
   <link rel="stylesheet" href="slide-demo.css">
   <link rel="stylesheet" href="research.css">
@@ -211,6 +211,7 @@
               </div>
               <div class="views-actions">
                 <button id="hanoi-step" type="button" aria-controls="hanoi-graph hanoi-board">Step toward C</button>
+                <button id="hanoi-walk" class="views-walk" type="button" aria-controls="hanoi-graph hanoi-board">Random walk</button>
                 <button id="hanoi-reset" type="button" aria-controls="hanoi-graph hanoi-board">Reset</button>
               </div>
             </div>
@@ -237,6 +238,7 @@
               </div>
               <div class="views-actions">
                 <button id="slide-step" type="button" aria-controls="slide-graph slide-board">Step toward solved</button>
+                <button id="slide-walk" class="views-walk" type="button" aria-controls="slide-graph slide-board">Random walk</button>
                 <button id="slide-reset" type="button" aria-controls="slide-graph slide-board">Reset</button>
               </div>
             </div>
@@ -306,13 +308,14 @@
   <script src="permutohedron.js"></script>
   <script src="graph-field.js?v=two-views"></script>
   <script src="project-guide.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=community-center"></script>
   <script src="lab-modes.js?v=two-views"></script>
   <script src="hanoi-model.js"></script>
   <script src="hanoi-graph.js?v=preview"></script>
   <script src="hanoi-board.js?v=preview"></script>
-  <script src="hanoi-demo.js?v=preview"></script>
-  <script src="slide-demo.js"></script>
-  <script src="puzzle-examples.js"></script>
+  <script src="puzzle-walk.js?v=1"></script>
+  <script src="hanoi-demo.js?v=random-walk"></script>
+  <script src="slide-demo.js?v=random-walk"></script>
+  <script src="puzzle-examples.js?v=random-walk"></script>
 </body>
 </html>

@@ -60,6 +60,11 @@
   let word=initial, preview=null, arrival=null;
   let width=0, height=0, radius=0, card=0;
   let nodes=new Map();
+  const walk=window.PuzzleWalk.mount(document.getElementById('slide-walk'),()=>{
+    if (preview) return;
+    const moves=adjacent.get(word);
+    commit(moves[Math.floor(Math.random()*moves.length)].word);
+  });
 
   function drawBoard(animate=false) {
     const state=preview || word;
@@ -175,6 +180,7 @@
     const delta=arrows[event.key];
     if (!delta) return;
     event.preventDefault();
+    walk.stop();
     setPreview(null);
     const move=adjacent.get(word).find(m=>m.dx===delta[0] && m.dy===delta[1]);
     if (move) commit(move.word);
@@ -187,19 +193,26 @@
     const next=hit(event);canvas.style.cursor=next?'pointer':'default';setPreview(next);
   });
   canvas.addEventListener('pointerleave',()=>{canvas.style.cursor='';setPreview(null);});
-  canvas.addEventListener('click',event=>{const next=hit(event);if (next) commit(next);});
+  function pick(next) {
+    walk.stop();
+    commit(next);
+  }
+  canvas.addEventListener('click',event=>{const next=hit(event);if (next) pick(next);});
   track.addEventListener('click',event=>{
     const button=event.target.closest('button[data-tile]');
     if (!button || preview) return;
     const move=adjacent.get(word).find(m=>m.tile===button.dataset.tile);
-    if (move) commit(move.word);
+    if (move) pick(move.word);
   });
-  picker.addEventListener('change',()=>commit(picker.value));
+  picker.addEventListener('change',()=>pick(picker.value));
   step.addEventListener('click',()=>{
     const move=adjacent.get(word).find(m=>distance.get(m.word)<distance.get(word));
-    if (move) commit(move.word);
+    if (move) pick(move.word);
   });
-  reset.addEventListener('click',()=>commit(initial,true));
+  reset.addEventListener('click',()=>{
+    walk.stop();
+    commit(initial,true);
+  });
   new ResizeObserver(resize).observe(canvas);
   commit(initial,true);resize();
 })();

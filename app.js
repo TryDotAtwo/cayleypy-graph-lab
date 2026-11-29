@@ -29,6 +29,25 @@
     if (event.target.closest("a")) setMenu(false);
   });
 
+  const community = byId("community");
+  const panel = community.querySelector(".community-panel");
+  const header = document.querySelector(".topbar");
+  function measureCommunityAnchor() {
+    const panelBox = panel.getBoundingClientRect();
+    const headerHeight = header.getBoundingClientRect().height;
+    const room = document.documentElement.clientHeight - headerHeight - panelBox.height;
+    const panelTop = headerHeight + (room >= 0 ? room / 2 : 14);
+    // The fragment targets the containing section, before its top padding.
+    const sectionPadding = panelBox.top - community.getBoundingClientRect().top;
+    const pageInset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    community.style.scrollMarginTop = (panelTop - sectionPadding - pageInset) + "px";
+  }
+  const anchorSize = new ResizeObserver(measureCommunityAnchor);
+  anchorSize.observe(panel);
+  anchorSize.observe(header);
+  window.addEventListener("resize", measureCommunityAnchor);
+  measureCommunityAnchor();
+
   const dialog = byId("resources");
   const resources = window.CayleyResources;
   let opener;
@@ -75,6 +94,15 @@
   function followHash() {
     const key = location.hash.slice(1);
     if (Object.hasOwn(resources, key)) showResources(key);
+    if (key === "community") {
+      // History traversal may restore an old manual scroll position after
+      // fragment navigation. Resolve the fragment against the current layout.
+      requestAnimationFrame(() => {
+        if (location.hash !== "#community") return;
+        measureCommunityAnchor();
+        community.scrollIntoView({block: "start"});
+      });
+    }
   }
   window.addEventListener("hashchange", followHash);
   followHash();

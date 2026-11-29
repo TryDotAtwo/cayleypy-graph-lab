@@ -6,12 +6,14 @@
   const status = document.getElementById("hanoi-status");
   const step = document.getElementById("hanoi-step");
   const canvas = document.getElementById("hanoi-graph");
+  const boardRoot = document.getElementById("hanoi-board");
   const initial = picker.value;
   const diskNames = ["Large disk", "Medium disk", "Small disk"];
   let word = initial;
+  let hovered = null;
 
   picker.replaceChildren(...model.words.map(state => new Option(state, state)));
-  const board = window.HanoiBoard.mount(document.getElementById("hanoi-board"), {
+  const board = window.HanoiBoard.mount(boardRoot, {
     onMove(from, to) {
       const move = model.moves(word).find(candidate => candidate.from === from && candidate.to === to);
       if (move) pick(move.word);
@@ -19,10 +21,20 @@
   });
   const graph = window.HanoiGraph.mount(canvas, {
     onPick: pick,
-    onPreview: position => board.setPreview(position)
+    onPreview(position) {
+      hovered = position;
+      board.setPreview(position);
+    }
+  });
+  const walk = window.PuzzleWalk.mount(document.getElementById("hanoi-walk"), () => {
+    if (hovered && hovered !== word) return;
+    const moves = model.moves(word);
+    const move = moves[Math.floor(Math.random() * moves.length)];
+    show(move.word, word, move);
   });
 
   function pick(next) {
+    walk.stop();
     if (next === word) return;
     const move = model.moves(word).find(candidate => candidate.word === next);
     const fromWord = move ? word : undefined;
@@ -45,8 +57,12 @@
     board.setState(word, {fromWord});
   }
 
+  boardRoot.addEventListener("click", walk.stop, {capture: true});
   picker.addEventListener("change", () => pick(picker.value));
   step.addEventListener("click", () => pick(model.step(word)));
-  document.getElementById("hanoi-reset").addEventListener("click", () => show(initial));
+  document.getElementById("hanoi-reset").addEventListener("click", () => {
+    walk.stop();
+    show(initial);
+  });
   show(initial);
 })();

@@ -8,7 +8,9 @@
       const active = button === tab;
       button.setAttribute("aria-selected", String(active));
       button.tabIndex = active ? 0 : -1;
-      document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
+      const panel = document.getElementById(button.getAttribute("aria-controls"));
+      if (!active && !panel.hidden) panel.dispatchEvent(new Event("puzzlehide"));
+      panel.hidden = !active;
     }
   }
 

@@ -150,6 +150,11 @@
   padding: 7px 15px;
 }
 .views-actions button:hover:not(:disabled) { background: #eeebf8; }
+.views-actions .views-walk {
+  min-width: 8.65em;
+  justify-content: center;
+}
+.views-actions .views-walk.is-walking { background: #e7e1f6; border-color: #8777a4; }
 :is(#hanoi-step, #slide-step) { background: var(--ink); border-color: var(--ink); color: #fff; }
 :is(#hanoi-step, #slide-step):hover:not(:disabled) { background: #383b39; }
 :is(#hanoi-step, #slide-step):disabled { opacity: .55; }
@@ -166,7 +171,8 @@
   .views-controls { gap: 10px; }
   .views-position { column-gap: 8px; }
   .views-position [role="status"] { font-size: 11px; }
-  .views-actions button { padding-inline: 10px; font-size: 14px; }
+  .views-actions { gap: 5px; }
+  .views-actions button { padding-inline: 8px; font-size: 13px; }
 }
 @media (max-width: 365px) {
   .views-spatial { padding-inline: 5px; }
