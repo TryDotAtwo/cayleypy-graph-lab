@@ -250,6 +250,10 @@
   ];
   const byId = new Map(graphs.map((graph, index) => [graph.id, index]));
   const familyByGraphIndex = new Map();
+  const familyNav = $("graphFamilies");
+  const graphList = document.createElement("div");
+  graphList.className = "gallery-graph-list";
+  graphList.setAttribute("role", "group");
   let activeFamily = null;
   let moveButtons = [];
   let moveDetail;
@@ -270,11 +274,33 @@
         const graph = graphs[index];
         return new Option(graph.title, graph.id);
       }));
+      graphList.setAttribute("aria-label", family.button.textContent);
+      graphList.replaceChildren(...family.indices.map(index => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "gallery-graph-option";
+        option.textContent = graphs[index].title;
+        option.addEventListener("click", () => selectGraph(index));
+        return option;
+      }));
+      family.button.after(graphList);
       $("btnPrev").disabled = $("btnNext").disabled = family.indices.length < 2;
       activeFamily = family;
     }
     family.selected = gi;
     graphPicker.value = activeGraph().id;
+    graphList.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
+    const selectedOption = graphList.children[family.indices.indexOf(gi)];
+    selectedOption.setAttribute("aria-current", "true");
+
+    const scrollTarget = document.activeElement === family.button ? family.button : selectedOption;
+    if (scrollTarget.getClientRects().length && familyNav.scrollHeight > familyNav.clientHeight) {
+      const top = familyNav.getBoundingClientRect().top + familyNav.clientTop;
+      const bottom = top + familyNav.clientHeight;
+      const target = scrollTarget.getBoundingClientRect();
+      if (target.top < top) familyNav.scrollTop += target.top - top;
+      else if (target.bottom > bottom) familyNav.scrollTop += target.bottom - bottom;
+    }
   }
 
   const assigned = new Set(categories.flatMap(([, ids]) => ids));
@@ -290,7 +316,7 @@
     button.textContent = category;
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => selectGraph(family.selected));
-    $("graphFamilies").append(button);
+    familyNav.append(button);
     for (const index of indices) familyByGraphIndex.set(index, family);
   }
 

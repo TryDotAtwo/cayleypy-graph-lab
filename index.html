@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
   <link rel="stylesheet" href="knight-graph.css?v=7">
-  <link rel="stylesheet" href="gallery/gallery.css?v=section-space-2">
+  <link rel="stylesheet" href="gallery/gallery.css?v=sidebar-1">
   <link rel="stylesheet" href="gallery/overview.css?v=next-layer-1">
 </head>
 <body>
@@ -332,14 +332,21 @@
       </div>
       <div class="gallery-workspace frame">
         <div class="gallery-lab">
-          <div class="gallery-families" id="graphFamilies" role="group" aria-label="Graph families"></div>
-          <header class="gallery-current">
-            <div class="gallery-selection">
-              <h3 id="currentGraphTitle" class="sr">Pancake graph</h3>
-              <div class="gallery-picker">
-                <button type="button" id="btnPrev" aria-label="Previous graph in this family">←</button>
-                <select id="graphPicker" aria-label="Choose a graph in this family"><option value="pancake">Pancake graph</option></select>
-                <button type="button" id="btnNext" aria-label="Next graph in this family">→</button>
+          <div class="gallery-deck" id="galleryDeck">
+            <div class="gallery-browser">
+              <div class="gallery-families" id="graphFamilies" role="group" aria-label="Graph families"></div>
+              <div class="gallery-selection">
+                <h3 id="currentGraphTitle" class="sr">Pancake graph</h3>
+                <div class="gallery-picker">
+                  <button type="button" id="btnPrev" aria-label="Previous graph in this family">←</button>
+                  <select id="graphPicker" aria-label="Choose a graph in this family"><option value="pancake">Pancake graph</option></select>
+                  <button type="button" id="btnNext" aria-label="Next graph in this family">→</button>
+                </div>
+              </div>
+              <div class="gallery-size" id="nRowLabel" hidden>
+                <label for="nSlider">Size</label>
+                <input type="range" id="nSlider" min="2" max="12" step="1" value="5">
+                <output id="nLabel" for="nSlider" aria-hidden="true">n=5</output>
               </div>
             </div>
             <div class="gallery-view-controls">
@@ -352,14 +359,7 @@
                 <button type="button" data-overview-projection="3d" aria-pressed="false" aria-controls="galleryOverview">3D</button>
               </div>
             </div>
-          </header>
-          <div class="gallery-deck" id="galleryDeck">
             <div class="gallery-display">
-              <div class="gallery-size" id="nRowLabel" hidden>
-                <label for="nSlider">Size</label>
-                <input type="range" id="nSlider" min="2" max="12" step="1" value="5">
-                <output id="nLabel" for="nSlider" aria-hidden="true">n=5</output>
-              </div>
               <div class="gallery-stage" id="galleryStage">
                 <div class="gallery-position-frame" id="galleryPosition">
                   <div id="p5host" role="group" aria-label="Animated graph state"></div>
@@ -367,28 +367,30 @@
                 </div>
                 <div id="galleryOverview" class="state-overview" hidden></div>
               </div>
+            </div>
+            <div class="gallery-action-panel">
+              <div class="gallery-moves">
+                <div class="gallery-generators" id="rail"></div>
+                <div class="gallery-playback">
+                  <button type="button" id="btnPlay" class="gallery-primary" title="Play a route to the goal">Solve</button>
+                  <button type="button" id="btnRandomWalk">Random walk</button>
+                  <div class="gallery-walk-settings">
+                    <select id="walkMode" aria-label="Random walk mode">
+                      <option value="continuous">Continuous</option>
+                      <option value="fixed">Fixed length</option>
+                    </select>
+                    <label id="rwRowLabel" hidden><input type="number" id="rwLen" aria-label="Walk length" min="1" max="1000" step="1" value="14" required><span aria-hidden="true">steps</span></label>
+                  </div>
+                  <button type="button" id="btnResetState">Reset to goal</button>
+                </div>
+                <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
+                <p id="mainError" class="main-error" hidden role="alert"></p>
+              </div>
               <div class="gallery-timeline">
                 <label for="stepSlider" id="stepCap">Step 0 / 0</label>
                 <input type="range" id="stepSlider" min="0" max="0" value="0">
                 <span id="edgePill">Start</span>
               </div>
-            </div>
-            <div class="gallery-moves">
-              <div class="gallery-generators" id="rail"></div>
-              <div class="gallery-playback">
-                <button type="button" id="btnPlay" class="gallery-primary" title="Play a route to the goal">Solve</button>
-                <button type="button" id="btnRandomWalk">Random walk</button>
-                <div class="gallery-walk-settings">
-                  <select id="walkMode" aria-label="Random walk mode">
-                    <option value="continuous">Continuous</option>
-                    <option value="fixed">Fixed length</option>
-                  </select>
-                  <label id="rwRowLabel" hidden><input type="number" id="rwLen" aria-label="Walk length" min="1" max="1000" step="1" value="14" required><span aria-hidden="true">steps</span></label>
-                </div>
-                <button type="button" id="btnResetState">Reset to goal</button>
-              </div>
-              <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
-              <p id="mainError" class="main-error" hidden role="alert"></p>
             </div>
           </div>
           <div class="gallery-utilities" id="galleryUtilities">
@@ -508,6 +510,6 @@
   <script defer src="gallery/overview-model.js?v=next-layer-1"></script>
   <script defer src="gallery/overview-3d.js?v=round-1"></script>
   <script defer src="gallery/overview.js?v=round-1"></script>
-  <script defer src="gallery/gallery.js?v=families-1"></script>
+  <script defer src="gallery/gallery.js?v=sidebar-1"></script>
 </body>
 </html>
