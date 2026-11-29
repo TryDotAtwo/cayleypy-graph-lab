@@ -250,8 +250,9 @@
   let moveButtons = [];
   let moveDetail;
   let previewMove = -1;
-  let graphView = false;
-  const neighborhood = GalleryNeighborhood.create($("neighborhood"), applySingleGenerator, previewGenerator);
+  let viewMode = "together";
+  let neighborPreview = null;
+  const neighborhood = GalleryNeighborhood.create($("neighborhood"), applySingleGenerator, previewNeighbor);
 
   function syncGraphList() {
     graphList.querySelectorAll(".graph-item").forEach(function (btn) {
@@ -327,9 +328,12 @@
     selectGraph(byId.get(graphPicker.value));
   });
   function selectGraph(index) {
-    if (!graphs[index] || index === gi) return;
+    if (!graphs[index]) return;
+    if (viewMode === "infinite") setView("together");
+    if (index === gi) return;
     gi = index;
     var url = new URL(location.href);
+    url.hash = "gallery";
     url.searchParams.set("graph", graphs[gi].id);
     try { history.replaceState(history.state, "", url); } catch (_) {}
     showGraph();
@@ -345,24 +349,44 @@
     selectGraph(catalog[next]);
   }
 
-  function setView(showGraphView, writeUrl = true) {
-    graphView = showGraphView;
-    $("viewPosition").setAttribute("aria-pressed", String(!graphView));
-    $("viewGraph").setAttribute("aria-pressed", String(graphView));
-    $("p5host").hidden = graphView;
-    $("neighborhood").hidden = !graphView;
-    previewGenerator(-1);
+  function setView(next, writeUrl = true) {
+    viewMode = next;
+    const together = next === "together";
+    const infinite = next === "infinite";
+    $("viewPosition").setAttribute("aria-pressed", String(together));
+    $("viewGraph").setAttribute("aria-pressed", String(next === "graph"));
+    $("viewInfinite").setAttribute("aria-pressed", String(infinite));
+    $("galleryStage").dataset.view = next;
+    $("galleryDeck").hidden = infinite;
+    $("galleryPosition").hidden = $("p5host").hidden = !together;
+    $("galleryInfinite").hidden = !infinite;
+    $("galleryUtilities").hidden = infinite;
+    updateGraphHeading();
+    previewNeighbor(-1, null);
     syncStepUi();
-    if (!graphView) requestAnimationFrame(resizeViz);
+    if (together) requestAnimationFrame(resizeViz);
     if (writeUrl) {
       const url = new URL(location.href);
-      if (graphView) url.searchParams.set("view", "graph");
-      else url.searchParams.delete("view");
+      url.hash = "gallery";
+      if (together) url.searchParams.delete("view");
+      else url.searchParams.set("view", next);
       try { history.replaceState(history.state, "", url); } catch (_) {}
     }
   }
-  $("viewPosition").addEventListener("click", () => setView(false));
-  $("viewGraph").addEventListener("click", () => setView(true));
+  $("viewPosition").addEventListener("click", () => setView("together"));
+  $("viewGraph").addEventListener("click", () => setView("graph"));
+  $("viewInfinite").addEventListener("click", () => setView("infinite"));
+
+  function updateGraphHeading() {
+    const graph = activeGraph();
+    const infinite = viewMode === "infinite";
+    $("currentGraphTitle").textContent = infinite ? "Infinite graph" : graph.title;
+    analogyBox.textContent = infinite ? "Explore a finite window into the hyperbolic tiling." :
+      graph.visual?.hook || graph.blurb || "";
+    const fact = $("graphFact");
+    fact.textContent = graph.blurb || "";
+    fact.hidden = infinite || !graph.blurb || fact.textContent === analogyBox.textContent;
+  }
 
   function beginPlaybackLoop() {
     if (playTimer) clearInterval(playTimer);
@@ -370,6 +394,7 @@
       var steps = currentSteps();
       if (stepIdx >= steps.length - 1) {
         stopPlayback();
+        setSolverStatus("At goal", "ok");
         return;
       }
       stepIdx++;
@@ -385,6 +410,7 @@
     var g = activeGraph();
     if (!g || genIdx < 0 || genIdx >= ExhibitMoves.available(g)) return;
     cancelSearch();
+    previewNeighbor(-1, null);
     var base = currentState();
     if (!base.length) return;
     stopSweep();
@@ -398,6 +424,26 @@
     animStartMs = Date.now();
     stopPlayback();
     syncStepUi();
+  }
+
+  function previewNeighbor(id, data) {
+    neighborPreview = viewMode === "together" ? data : null;
+    previewGenerator(id);
+    syncPositionStatus();
+    window.Puzzle3d?.refresh();
+  }
+
+  function syncPositionStatus() {
+    const status = $("positionStatus");
+    const graph = activeGraph();
+    const position = currentState();
+    const goal = flattenStateVec(graph.central_state);
+    const atGoal = stateKeyLocal(position) === stateKeyLocal(goal);
+    status.classList.toggle("is-preview", Boolean(neighborPreview));
+    status.classList.toggle("is-goal", atGoal && !neighborPreview);
+    status.hidden = viewMode !== "together" || (!neighborPreview && !atGoal && graph.kind !== "permutation");
+    status.textContent = neighborPreview ? "Preview · " + neighborPreview.edge :
+      atGoal ? "At goal" : "Order " + position.map(token => token + 1).join(" ");
   }
 
   function previewGenerator(id) {
@@ -422,7 +468,7 @@
     if (!g) return;
     const count = ExhibitMoves.available(g);
     moveButtons = [];
-    const heading = document.createElement("h3");
+    const heading = document.createElement("h4");
     const movesCount = document.createElement("small");
     movesCount.textContent = " · " + count;
     heading.append("Legal moves", movesCount);
@@ -571,14 +617,14 @@
     var current = activeGraph();
     if (row && current) {
       const position = flattenStateVec(row.state);
-      const goal = flattenStateVec(current.central_state);
       $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + position.join(", "));
-      const status = $("positionStatus");
-      const atGoal = stateKeyLocal(position) === stateKeyLocal(goal);
-      status.classList.toggle("is-goal", atGoal);
-      status.hidden = graphView || (!atGoal && current.kind !== "permutation");
-      status.textContent = atGoal ? "At goal" : "Order " + position.map(token => token + 1).join(" ");
-      if (graphView) neighborhood.update(current, position);
+      if (neighborPreview && (neighborPreview.graphId !== current.id ||
+          stateKeyLocal(neighborPreview.source) !== stateKeyLocal(position))) {
+        neighborPreview = null;
+        previewMove = -1;
+      }
+      if (viewMode !== "infinite") neighborhood.update(current, position);
+      syncPositionStatus();
       previewGenerator(previewMove);
     }
     window.Puzzle3d?.refresh();
@@ -599,11 +645,8 @@
     resetAnim();
     stopPlayback();
 
-    $("currentGraphTitle").textContent = g.title;
-    analogyBox.textContent = g.visual && g.visual.hook || g.blurb || "";
-    const fact = $("graphFact");
-    fact.textContent = g.blurb || "";
-    fact.hidden = !g.blurb || fact.textContent === analogyBox.textContent;
+    neighborPreview = null;
+    updateGraphHeading();
     renderRail();
     syncStepUi();
     syncToolbar();
@@ -653,6 +696,14 @@
     };
   }
 
+  function getDisplayedFrame() {
+    if (neighborPreview) {
+      const {target} = neighborPreview;
+      return {s0: target, s1: target, t: 1, edge: null, preview: true};
+    }
+    return getPositionFrame();
+  }
+
   function restartVisualization() {
     if (sizeObserver) { sizeObserver.disconnect(); sizeObserver = null; }
     if (window.Puzzle3d && Puzzle3d.dispose) Puzzle3d.dispose();
@@ -686,7 +737,9 @@
 
     btnPlay.dataset.busy = "1";
     btnPlay.disabled = true;
-    setSolverStatus("Searching for a path to the goal…", "search");
+    const routeKnown = Boolean(knownSolution(activeGraph(), displayed));
+    if (!routeKnown) setSolverStatus("Searching for a path to the goal…", "search");
+    previewNeighbor(-1, null);
 
     setTimeout(function () {
       solutionStepsAsync(displayed, request)
@@ -706,13 +759,13 @@
           return;
         }
 
-        var moves = Math.max(0, sol.length - 1);
-        setSolverStatus(
-          moves === 0
-            ? "Already at the goal."
-            : "Playing a path of " + moves + " moves.",
-          "ok"
-        );
+        const moves = sol.length - 1;
+        if (!moves) {
+          setSolverStatus("Already at the goal.", "ok");
+          return;
+        }
+        const route = routeKnown ? "Playing a known route" : "Playing a found route";
+        setSolverStatus(route + " · " + moves + (moves === 1 ? " move" : " moves"), "ok");
 
         generatorDemoSteps = sol;
         stepIdx = 0;
@@ -747,6 +800,7 @@
     cancelSearch();
     stopSweep();
     stopPlayback();
+    previewNeighbor(-1, null);
     stepIdx = Number(stepSlider.value);
     resetAnim();
     syncStepUi();
@@ -811,13 +865,13 @@
     if (!trace || !trace.length || !g || !window.CayleyClient) return;
     var last = trace[trace.length - 1];
     var finalState = flattenStateVec(last.state);
-    generatorDemoSteps = null;
-    stepIdx = 0;
     resetAnim();
     stopPlayback();
     setStart(g, finalState, knownSolution(g, finalState));
     syncStepUi();
     savePersistedWalk(g);
+    const moves = trace.length - 1;
+    setSolverStatus("Random walk complete · " + moves + (moves === 1 ? " move" : " moves"), "ok");
   }
 
   function runRandomWalk() {
@@ -826,7 +880,8 @@
     if (!g || !ExhibitMoves.available(g)) return;
     var rw = $("rwLen");
     var rwLen = rw ? Number(rw.value) : 14;
-    var seed = ((g.shuffle_seed || 0) * 1009 + Date.now() + stepIdx * 31) >>> 0;
+    const seed = globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ??
+      Math.floor(Math.random() * 0x100000000);
     var fromState = currentState();
     if (!fromState.length) return;
     var trace = CayleyClient.randomWalkTrace(
@@ -839,7 +894,9 @@
     rememberReturn(g, trace);
     stopPlayback();
     stopSweep();
+    previewNeighbor(-1, null);
     generatorDemoSteps = trace;
+    setSolverStatus("Playing " + rwLen + (rwLen === 1 ? " sampled move…" : " sampled moves…"), "search");
     stepIdx = 0;
     animT = 0;
     animStartMs = Date.now();
@@ -1019,7 +1076,7 @@
   var p5Ref = null;
 
   function repaintDiagram() {
-    if (p5Ref && !graphView) p5Ref.loop();
+    if (p5Ref && viewMode === "together") p5Ref.loop();
   }
 
   function resizeP5Canvas() {
@@ -1078,7 +1135,7 @@
     }
     if (g && graphNeedsPuzzle3d(g) && window.Puzzle3d) {
       try {
-        Puzzle3d.mount(host, {graphId: g.id, getState: getPositionFrame});
+        Puzzle3d.mount(host, {graphId: g.id, getState: getDisplayedFrame});
         requestAnimationFrame(resizeViz);
         return;
       } catch (error) {
@@ -1104,7 +1161,7 @@
           p.noLoop();
           return;
         }
-        const {s0, s1, t, edge} = getPositionFrame();
+        const {s0, s1, t, edge, preview: isNeighborPreview} = getDisplayedFrame();
         if (!g2 || !s1.length) {
           p.clear();
           p.fill(diagramInk);
@@ -1114,7 +1171,7 @@
           p.noLoop();
           return;
         }
-        const preview = t >= 1 && previewMove >= 0 ? {
+        const preview = !isNeighborPreview && t >= 1 && previewMove >= 0 ? {
           edge: g2.generator_names[previewMove],
           target: ExhibitMoves.apply(g2, s1, previewMove)
         } : null;
@@ -1127,12 +1184,13 @@
         } else {
           drawStickerPositions(p, s0, s1);
         }
-        if (animT >= 1) p.noLoop();
+        if (isNeighborPreview || animT >= 1) p.noLoop();
       };
     }, host);
     requestAnimationFrame(resizeViz);
   }
 
   showGraph();
-  setView(new URLSearchParams(location.search).get("view") === "graph", false);
+  const requestedView = new URLSearchParams(location.search).get("view");
+  setView(requestedView === "graph" || requestedView === "infinite" ? requestedView : "together", false);
 })();

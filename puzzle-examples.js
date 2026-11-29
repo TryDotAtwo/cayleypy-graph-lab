@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const tabs = Array.from(document.querySelectorAll(".example-tabs [role=tab]"));
+  const tabs = Array.from(document.querySelectorAll("#graph-views .example-tabs [role=tab]"));
 
   function select(tab) {
     for (const button of tabs) {
@@ -12,12 +12,20 @@
       if (!active && !panel.hidden) panel.dispatchEvent(new Event("puzzlehide"));
       panel.hidden = !active;
     }
+    document.dispatchEvent(new CustomEvent("puzzle-example-change", {
+      detail: {key: tab.id.slice("example-".length)}
+    }));
   }
 
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => select(tab));
     tab.addEventListener("keydown", event => {
-      const target = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1}[event.key];
+      const target = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1
+      }[event.key];
       if (target === undefined) return;
       event.preventDefault();
       select(tabs[target]);

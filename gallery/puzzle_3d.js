@@ -472,6 +472,7 @@ window.Puzzle3d = (() => {
       const turn = t < 1 ? model.turns.get(st.edge) : null;
       const state = turn ? st.s0 : st.s1;
       if (!state?.length) return;
+      syncLabel(st);
       ctx.clearRect(0, 0, w, h);
       if (mode === "Net") {
         drawNet(st.s1);
@@ -613,9 +614,11 @@ window.Puzzle3d = (() => {
         tilt(...delta);
       }
     });
-    function syncLabel() {
-      const text = host.getAttribute("aria-label") || graph.title;
-      canvas.setAttribute("aria-label", text + ". " + canvas.title);
+    function syncLabel(frame) {
+      const text = frame?.preview ? graph.title + ". Preview. Position " + frame.s1.join(", ") :
+        host.getAttribute("aria-label") || graph.title;
+      const label = text + ". " + canvas.title;
+      if (canvas.getAttribute("aria-label") !== label) canvas.setAttribute("aria-label", label);
     }
     const observer = new ResizeObserver(resize);
     reduced.addEventListener("change", refresh);
@@ -623,10 +626,7 @@ window.Puzzle3d = (() => {
     observer.observe(host);
     current = {
       resize,
-      refresh() {
-        syncLabel();
-        refresh();
-      },
+      refresh,
       dispose() {
         observer.disconnect();
         reduced.removeEventListener("change", refresh);

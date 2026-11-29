@@ -174,7 +174,10 @@ window.CayleyClient = (function () {
     var scramble = randomWalkTrace(center, names, seed + 17, 5 + (seed % 11),
       (state, id) => applyPerm(state, generators[id]));
     if (center.length < 8 || g.client_engine === "hungarian_rings") {
-      return buildFourVariants(scramble.at(-1).state, center, generators, names);
+      const variants = buildFourVariants(scramble.at(-1).state, center, generators, names);
+      const route = variants[0]?.steps;
+      if (!variants[0]?.error && route?.length &&
+          stateKey(route.at(-1).state) === stateKey(center)) return variants;
     }
     return [{steps: reverseTrace(scramble, generators, names)}];
   }

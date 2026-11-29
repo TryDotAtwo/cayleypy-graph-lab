@@ -85,6 +85,8 @@
   font: 600 13px/1 var(--display);
   color: var(--lab-chip-text, #554e65);
 }
+#lab-view-infinite { padding-inline: 11px; }
+#lab-infinite { --infinite-graph-height: clamp(205px, 22vw, 290px); margin-top: 7px; }
 #lab-view button[aria-pressed="true"] { color: var(--button-ink); background: var(--lab-chip-active, #393448); }
 #lab-view button:hover:not([aria-pressed="true"]) { background: var(--lab-hover, #e8e3f1); }
 .lab-stage {
@@ -178,7 +180,9 @@
 }
 @media (max-width: 470px) {
   .mode-tabs { gap: 1px; }
-  .lab-heading { min-height: 62px; }
+  .lab-heading { grid-template-areas: "title title" "status status" "projection projection"; gap: 6px; }
+  #lab-view { justify-self: start; }
+  #lab-view button { min-height: 37px; }
 }
 @media (max-width: 355px) {
   #lab-title { font-size: 18px; }

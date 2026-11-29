@@ -16,12 +16,14 @@
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=theme-fit">
-  <link rel="stylesheet" href="lab-modes.css?v=theme">
+  <link rel="stylesheet" href="lab-modes.css?v=infinite">
   <link rel="stylesheet" href="project-guide.css?v=theme">
-  <link rel="stylesheet" href="graph-views.css?v=theme">
+  <link rel="stylesheet" href="graph-views.css?v=puzzle-gallery">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
+  <link rel="stylesheet" href="infinite-graph.css?v=1">
+  <link rel="stylesheet" href="gallery/gallery.css?v=paired-1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -47,7 +49,7 @@
       <a class="brand" href="#top" aria-label="CayleyPy home"><svg aria-hidden="true"><use href="#i-logo"/></svg>CayleyPy</a>
       <nav class="desktop-nav" aria-label="Main navigation">
         <a href="#project-directions">Project</a>
-        <a href="gallery.html">Gallery</a>
+        <a href="#gallery">Gallery</a>
         <a href="#research">Research</a>
         <a href="#community">Community</a>
       </nav>
@@ -65,7 +67,7 @@
       </div>
       <nav id="project-menu" aria-label="Mobile navigation" hidden>
         <a href="#project-directions">Project</a>
-        <a href="gallery.html">Gallery</a>
+        <a href="#gallery">Gallery</a>
         <a href="#research">Research</a>
         <a href="#community">Community</a>
       </nav>
@@ -95,12 +97,14 @@
               <div id="lab-view" role="group" aria-label="Graph view">
                 <button id="lab-view-2d" type="button" aria-pressed="true" aria-controls="shared-graph">2D</button>
                 <button id="lab-view-3d" type="button" aria-pressed="false" aria-controls="shared-solid">3D</button>
+                <button id="lab-view-infinite" type="button" aria-pressed="false" aria-controls="lab-infinite">Infinite</button>
               </div>
             </div>
             <div class="lab-stage">
               <canvas id="shared-graph" role="img" aria-describedby="lab-caption" aria-label="Adjacent-swap graph centered on 1234">Twenty-four permutations arranged by their distance from 1234.</canvas>
               <canvas id="shared-solid" role="img" aria-describedby="lab-caption" aria-label="3D permutohedron of the same adjacent-swap graph" tabindex="0" hidden>The same twenty-four permutations, with the same edges, form a permutohedron.</canvas>
             </div>
+            <div id="lab-infinite" data-infinite-graph data-depth="4" aria-label="Infinite hyperbolic graph" hidden></div>
             <p id="lab-caption">Each ring is one swap farther from the sorted order.</p>
             <div class="lab-controls">
               <button id="action-primary" type="button" class="action primary">Step toward 1234</button>
@@ -195,27 +199,29 @@
     <section id="graph-views" class="graph-views" aria-labelledby="views-title">
       <div class="frame">
         <div class="views-intro">
-          <div class="section-heading"><h2 id="views-title">Puzzles as graphs<span>.</span></h2><a class="text-link" href="gallery.html">Graph gallery <span aria-hidden="true">→</span></a></div>
-          <p>One dot is one position. One edge is one legal move.</p>
+          <div class="section-heading"><h2 id="views-title">Puzzles as graphs<span>.</span></h2></div>
+          <p>Make a move on the board. Follow the same move on the graph.</p>
+          <a class="text-link" href="#gallery">Graph gallery <span aria-hidden="true">↗</span></a>
         </div>
         <div class="views-card">
           <div class="example-tabs" role="tablist" aria-label="Puzzle examples">
-            <button id="example-hanoi" type="button" role="tab" aria-selected="true" aria-controls="example-hanoi-panel">Tower of Hanoi</button>
-            <button id="example-slide" type="button" role="tab" aria-selected="false" aria-controls="example-slide-panel" tabindex="-1">Sliding tiles</button>
+            <button id="example-hanoi" type="button" role="tab" aria-selected="true" aria-controls="example-hanoi-panel"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14M3 20h18"/><path class="icon-accent" d="M9 8h6m-9 4h12M4 16h16"/></svg>Tower of Hanoi</button>
+            <button id="example-slide" type="button" role="tab" aria-selected="false" aria-controls="example-slide-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect class="icon-accent" x="3" y="14" width="7" height="7" rx="1.5"/></svg>Sliding tiles</button>
+            <button id="example-lights" type="button" role="tab" aria-selected="false" aria-controls="example-lights-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="icon-accent" cx="7" cy="7" r="3.3"/><circle cx="17" cy="7" r="3.3"/><circle cx="7" cy="17" r="3.3"/><circle class="icon-accent" cx="17" cy="17" r="3.3"/></svg>Lights Out</button>
+            <button id="example-infinite" type="button" role="tab" aria-selected="false" aria-controls="example-infinite-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12C9 8 8 7 6 7a5 5 0 0 0 0 10c2 0 3-1 6-5s4-5 6-5a5 5 0 0 1 0 10c-2 0-3-1-6-5Z"/></svg>Infinite graph</button>
           </div>
           <div id="example-hanoi-panel" role="tabpanel" aria-labelledby="example-hanoi">
             <div class="views-pair">
               <figure class="views-figure views-flat">
-                <figcaption>All 27 positions</figcaption>
-                <p class="views-note">Hover to preview. Click or tap to pick.</p>
+                <figcaption>27 positions</figcaption>
+                <p class="views-note">Preview a dot, or select it to set the board.</p>
                 <canvas id="hanoi-graph" role="img" aria-label="Tower of Hanoi state graph">The 27 positions and 39 legal transitions of the three-disk puzzle.</canvas>
               </figure>
               <figure class="views-figure views-spatial">
-                <figcaption>Move the stack to C</figcaption>
-                <p class="views-note">Tap a peg, then a destination.</p>
+                <figcaption>Build the tower on C</figcaption>
+                <p class="views-note">Select two pegs. A disk can only land on a larger disk or an empty peg.</p>
                 <div id="hanoi-board"></div>
               </figure>
-              <span class="views-equals" aria-hidden="true">=</span>
             </div>
             <div class="views-controls">
               <div class="views-position">
@@ -233,16 +239,15 @@
           <div id="example-slide-panel" role="tabpanel" aria-labelledby="example-slide" hidden>
             <div class="views-pair">
               <figure class="views-figure views-flat">
-                <figcaption>All 12 reachable positions</figcaption>
-                <p class="views-note">Hover to preview. Click or tap to pick.</p>
+                <figcaption>12 positions in a cycle</figcaption>
+                <p class="views-note">Each position has just two neighbors.</p>
                 <canvas id="slide-graph" role="img" aria-label="Two-by-two sliding puzzle state graph">A cycle of twelve positions linked by slides into the empty square.</canvas>
               </figure>
               <figure class="views-figure views-spatial">
-                <figcaption>Slide the numbered tiles</figcaption>
-                <p class="views-note">Tap a tile next to the empty square.</p>
+                <figcaption>Put the tiles in order</figcaption>
+                <p class="views-note">Select a tile beside the gap to slide it into the empty square.</p>
                 <div id="slide-board"></div>
               </figure>
-              <span class="views-equals" aria-hidden="true">=</span>
             </div>
             <div class="views-controls">
               <div class="views-position">
@@ -256,6 +261,121 @@
                 <button id="slide-reset" type="button" aria-controls="slide-graph slide-board">Reset</button>
               </div>
             </div>
+          </div>
+          <div id="example-lights-panel" role="tabpanel" aria-labelledby="example-lights" hidden>
+            <div class="views-pair lights-pair">
+              <figure class="views-figure views-flat">
+                <figcaption>16 light patterns</figcaption>
+                <p class="views-note">Each column is one press further from all lights off.</p>
+                <svg id="lights-graph" viewBox="0 0 338 244" role="group" aria-label="Lights Out state graph"></svg>
+              </figure>
+              <figure class="views-figure views-spatial">
+                <figcaption>Switch off every light</figcaption>
+                <p class="views-note">Press a lamp to change it and its two neighbors. The diagonal lamp stays as it was.</p>
+                <div id="lights-board" class="lights-board" role="group" aria-label="Four lights">
+                  <div class="lights-tray">
+                    <button type="button" data-lamp="0" aria-label="Top left lamp" aria-pressed="false"></button>
+                    <button type="button" data-lamp="1" aria-label="Top right lamp" aria-pressed="false"></button>
+                    <button type="button" data-lamp="2" aria-label="Bottom left lamp" aria-pressed="false"></button>
+                    <button type="button" data-lamp="3" aria-label="Bottom right lamp" aria-pressed="false"></button>
+                  </div>
+                </div>
+              </figure>
+            </div>
+            <div class="views-controls">
+              <div class="views-position"><label for="lights-state">Position</label><select id="lights-state"></select><p id="lights-status" role="status"></p></div>
+              <div class="views-actions">
+                <button id="lights-step" type="button" aria-controls="lights-graph lights-board">Step toward off</button>
+                <button id="lights-walk" class="views-walk" type="button" aria-controls="lights-graph lights-board">Random walk</button>
+                <button id="lights-reset" type="button" aria-controls="lights-graph lights-board">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div id="example-infinite-panel" role="tabpanel" aria-labelledby="example-infinite" hidden>
+            <h3>Seven ways out of every tile</h3>
+            <p>Walk between neighboring heptagons. The hyperbolic tiling continues beyond every layer you can see.</p>
+            <div class="infinite-graph-host" data-infinite-graph></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery" class="home-gallery" aria-labelledby="gallery-title">
+      <div class="frame gallery-intro">
+        <h2 id="gallery-title">Graph gallery<span>.</span></h2>
+        <p>Hover a vertex to see that position. Click or tap to make the move.</p>
+      </div>
+      <div class="gallery-workspace frame">
+        <aside class="gallery-catalog" aria-label="Choose a graph">
+          <div class="catalog-heading"><label for="graphFilter">Browse examples</label><span id="catalogCount">25 graphs</span></div>
+          <label class="catalog-search"><span aria-hidden="true">⌕</span><input id="graphFilter" type="search" placeholder="Find a graph" autocomplete="off" aria-label="Find a graph"></label>
+          <ul id="graphList" class="graph-list"></ul>
+          <p class="catalog-empty" id="graphEmpty" hidden>No matching graphs.</p>
+          <div class="catalog-nav">
+            <button type="button" id="btnPrev" aria-label="Previous graph">←</button>
+            <select id="graphPicker" aria-label="Choose a graph"><option value="pancake">Pancake graph</option></select>
+            <button type="button" id="btnNext" aria-label="Next graph">→</button>
+          </div>
+        </aside>
+        <div class="gallery-lab">
+          <header class="gallery-current">
+            <div>
+              <h3 id="currentGraphTitle">Pancake graph</h3>
+              <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
+            </div>
+            <div class="gallery-views" role="group" aria-label="Gallery view">
+              <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Together</button>
+              <button type="button" id="viewGraph" aria-pressed="false" aria-controls="neighborhood">Graph</button>
+              <button type="button" id="viewInfinite" aria-pressed="false" aria-controls="galleryInfinite">Infinite</button>
+            </div>
+          </header>
+          <div class="gallery-deck" id="galleryDeck">
+            <div class="gallery-display">
+              <div class="gallery-stage" id="galleryStage" data-view="together">
+                <div class="gallery-position-frame" id="galleryPosition">
+                  <div id="p5host" role="group" aria-label="Animated graph state"></div>
+                  <span id="positionStatus" class="position-status" hidden></span>
+                </div>
+                <div id="neighborhood" class="neighborhood"></div>
+              </div>
+              <div class="gallery-timeline">
+                <label for="stepSlider" id="stepCap">Step 0 / 0</label>
+                <input type="range" id="stepSlider" min="0" max="0" value="0">
+                <span id="edgePill">Start</span>
+              </div>
+            </div>
+            <div class="gallery-moves">
+              <div class="gallery-generators" id="rail"></div>
+              <div class="gallery-playback">
+                <button type="button" id="btnPlay" class="gallery-primary" title="Play a route to the goal">Solve</button>
+                <button type="button" id="btnRandomWalk">Random walk</button>
+                <button type="button" id="btnResetState">Reset to goal</button>
+              </div>
+              <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
+              <p id="mainError" class="main-error" hidden role="alert"></p>
+            </div>
+          </div>
+          <div class="gallery-infinite" id="galleryInfinite" hidden>
+            <div data-infinite-graph data-depth="5" aria-label="Infinite hyperbolic graph"></div>
+          </div>
+          <p id="graphFact" class="gallery-fact" hidden></p>
+          <div class="gallery-utilities" id="galleryUtilities">
+            <details class="gallery-settings" id="toolbar">
+              <summary>Animation &amp; parameters</summary>
+              <div class="gallery-fields">
+                <label id="nRowLabel" hidden>Size <input type="range" id="nSlider" min="2" max="12" step="1" value="5"><output id="nLabel" for="nSlider">n=5</output></label>
+                <label id="kRowLabel" hidden>Cycle size <input type="range" id="kSlider" min="2" max="12" step="1" value="2"><output id="kLabel" for="kSlider">k=2</output></label>
+                <label>Move duration <input type="range" id="speedSlider" min="0" max="120" value="28"><output id="speedLabel" for="speedSlider">396 ms</output></label>
+                <label id="rwRowLabel">Walk length <input type="range" id="rwLen" min="1" max="120" step="1" value="14"><output id="rwLenLabel" for="rwLen">14</output></label>
+              </div>
+              <button type="button" class="gallery-sweep" id="btnGensDemo">Play every generator</button>
+              <p id="bakedParams" hidden></p>
+            </details>
+            <details class="gallery-settings gallery-python" id="pythonPanel">
+              <summary>Open in Python</summary>
+              <pre class="prepare" id="prepareCode"></pre>
+              <div class="prepare-links"><a href="https://cayleypy.github.io/cayleypy-docs/" target="_blank" rel="noopener">Documentation ↗</a></div>
+            </details>
           </div>
         </div>
       </div>
@@ -324,13 +444,24 @@
   <script src="project-guide.js"></script>
   <script src="navigation.js?v=1"></script>
   <script src="app.js?v=gallery"></script>
-  <script src="lab-modes.js?v=two-views"></script>
+  <script src="lab-modes.js?v=infinite"></script>
   <script src="hanoi-model.js"></script>
   <script src="hanoi-graph.js?v=theme"></script>
   <script src="hanoi-board.js?v=theme"></script>
   <script src="puzzle-walk.js?v=1"></script>
   <script src="hanoi-demo.js?v=random-walk"></script>
   <script src="slide-demo.js?v=theme"></script>
-  <script src="puzzle-examples.js?v=random-walk"></script>
+  <script src="lights-out.js?v=1"></script>
+  <script src="puzzle-examples.js?v=puzzle-gallery"></script>
+  <script src="infinite-graph.js?v=1"></script>
+  <script defer src="gallery/vendor/p5.min.js"></script>
+  <script defer src="gallery/catalog.js?v=paired-1"></script>
+  <script defer src="gallery/cayley_prepare.js?v=paired-1"></script>
+  <script defer src="gallery/cayley_runtime.js?v=paired-1"></script>
+  <script defer src="gallery/exhibit-moves.js?v=paired-1"></script>
+  <script defer src="gallery/puzzle_3d.js?v=paired-1"></script>
+  <script defer src="gallery/permutation-diagrams.js?v=paired-1"></script>
+  <script defer src="gallery/neighborhood.js?v=paired-1"></script>
+  <script defer src="gallery/gallery.js?v=paired-1"></script>
 </body>
 </html>
