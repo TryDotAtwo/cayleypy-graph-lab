@@ -8,7 +8,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: 100%;
-  height: var(--gallery-stage-height, 350px);
+  height: 100%;
   min-width: 0;
   padding: 8px 10px 9px;
   color: var(--ink);
