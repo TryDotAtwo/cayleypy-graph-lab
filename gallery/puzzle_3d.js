@@ -52,6 +52,9 @@ window.Puzzle3d = (() => {
   const mix = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
   const color = (rgb, lux) =>
     "rgb(" + rgb.map((v) => Math.round(Math.min(255, v * lux))).join(",") + ")";
+  const netColors = colors.map((rgb) => color(rgb, 0.98));
+  const models = new WeakMap();
+  const nets = new WeakMap();
   let current = null;
 
   function rotate(point, axis, angle) {
@@ -371,13 +374,77 @@ window.Puzzle3d = (() => {
     };
   }
 
-  function mount(host, { graphId, getState }) {
-    dispose();
-    const graph = window.__CAYLEY__.graphs.find((g) => g.id === graphId);
+  function modelFor(graph) {
+    if (models.has(graph)) return models.get(graph);
+    const graphId = graph.id;
     let model;
     if (graphId === "pyraminx") model = tetrahedron(graph);
     else if (graphId === "mini_pyramorphix") model = pyramorphix(graph);
     else model = cube(graph, graphId === "rubik_222" ? 2 : 3);
+    models.set(graph, model);
+    return model;
+  }
+
+  function roundedPath(path, vertices, rounding) {
+    for (let i = 0; i < vertices.length; i++) {
+      const vertex = vertices[i];
+      const prev = vertices[(i + vertices.length - 1) % vertices.length];
+      const next = vertices[(i + 1) % vertices.length];
+      const start = mix(vertex, prev, rounding), end = mix(vertex, next, rounding);
+      if (i === 0) path.moveTo(...start);
+      else path.lineTo(...start);
+      path.quadraticCurveTo(...vertex, ...end);
+    }
+    path.closePath();
+  }
+
+  function netFor(model) {
+    if (nets.has(model)) return nets.get(model);
+    const backing = new Path2D();
+    const stickers = [];
+    for (const panel of model.panels) {
+      if (panel.index < 0) continue;
+      const project = (point) => model.netPoint(panel.face, point);
+      roundedPath(backing, panel.vertices.map(project), 0.025);
+      const path = new Path2D();
+      roundedPath(path, panel.vertices.map((v) => project(mix(panel.center, v, 0.913))), 0.066);
+      const markers = panel.markers?.map(({ index, point }) => ({ index, point: project(point) }));
+      stickers.push({ index: panel.index, path, markers });
+    }
+    const net = { backing, stickers };
+    nets.set(model, net);
+    return net;
+  }
+
+  function drawThumbnail(ctx, graph, state, x, y, width, height) {
+    const model = modelFor(graph);
+    const [cols, rows] = model.netSize;
+    const scale = Math.min(width / cols, height / rows);
+    const { backing, stickers } = netFor(model);
+    const radius = Math.max(0.62 / scale, 0.0325);
+    ctx.save();
+    ctx.translate(x - cols * scale / 2, y - rows * scale / 2);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#32323a";
+    ctx.fill(backing);
+    for (const { index, path, markers } of stickers) {
+      ctx.fillStyle = netColors[model.pigment(state[index])];
+      ctx.fill(path);
+      const marker = markers?.find(({ index }) => state[index] % 3 === 0);
+      if (marker) {
+        ctx.beginPath();
+        ctx.arc(...marker.point, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(26, 27, 34, 0.82)";
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function mount(host, { graphId, getState }) {
+    dispose();
+    const graph = window.__CAYLEY__.graphs.find((g) => g.id === graphId);
+    const model = modelFor(graph);
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y";
     canvas.tabIndex = 0;
@@ -435,17 +502,7 @@ window.Puzzle3d = (() => {
     function shape(vertices, fill, rounding) {
       ctx.fillStyle = fill;
       ctx.beginPath();
-      for (let i = 0; i < vertices.length; i++) {
-        const v = vertices[i],
-          prev = vertices[(i + vertices.length - 1) % vertices.length],
-          next = vertices[(i + 1) % vertices.length];
-        const a = mix(v, prev, rounding),
-          b = mix(v, next, rounding);
-        if (!i) ctx.moveTo(...a);
-        else ctx.lineTo(...a);
-        ctx.quadraticCurveTo(...v, ...b);
-      }
-      ctx.closePath();
+      roundedPath(ctx, vertices, rounding);
       ctx.fill();
     }
     function drawOrientationMark(position, side) {
@@ -468,7 +525,7 @@ window.Puzzle3d = (() => {
         const corners = panel.vertices.map(project);
         shape(corners, "#32323a", 0.025);
         const inset = panel.vertices.map((v) => project(mix(panel.center, v, 0.913)));
-        shape(inset, color(colors[model.pigment(state[panel.index])], 0.98), 0.066);
+        shape(inset, netColors[model.pigment(state[panel.index])], 0.066);
         if (panel.markers) {
           const active = panel.markers.find((marker) => state[marker.index] % 3 === 0);
           drawOrientationMark(project(active.point), unit * 0.5);
@@ -662,6 +719,7 @@ window.Puzzle3d = (() => {
   return {
     mount,
     dispose,
+    drawThumbnail,
     resize: () => current?.resize(),
     refresh: () => current?.refresh(),
     isActive: () => !!current,

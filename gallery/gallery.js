@@ -256,12 +256,12 @@
   let moveButtons = [];
   let moveDetail;
   let previewMove = -1;
-  let viewMode = "together";
+  const requestedView = initialParams.get("view");
+  let viewMode = ["graph", "infinite", "overview"].includes(requestedView) ? "graph" : "puzzle";
   let projection = initialParams.get("projection") === "3d" ? "3d" : "2d";
   const projectionButtons = Array.from($("galleryProjections").querySelectorAll("button"));
-  let positionPreview = null;
-  const neighborhood = GalleryNeighborhood.create($("neighborhood"), applySingleGenerator, previewNeighbor);
   const overview = GalleryOverview.create($("galleryOverview"), selectOverviewPosition, previewOverviewPosition);
+  let visualizationMounted = false;
 
   function syncGraphList() {
     graphList.querySelectorAll(".graph-item").forEach(function (btn) {
@@ -363,39 +363,42 @@
   }
 
   function setView(next, writeUrl = true) {
-    const together = next === "together";
+    const puzzle = next === "puzzle";
     viewMode = next;
-    $("viewPosition").setAttribute("aria-pressed", String(together));
-    $("viewGraph").setAttribute("aria-pressed", String(!together));
-    $("galleryStage").dataset.view = $("galleryDeck").dataset.view = next;
-    $("neighborhood").hidden = !together;
-    $("galleryOverview").hidden = together;
-    $("galleryProjections").hidden = together;
+    $("viewPosition").setAttribute("aria-pressed", String(puzzle));
+    $("viewGraph").setAttribute("aria-pressed", String(!puzzle));
+    $("galleryPosition").hidden = !puzzle;
+    $("galleryOverview").hidden = puzzle;
+    $("galleryProjections").hidden = puzzle;
     for (const button of projectionButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.overviewProjection === projection));
     }
     overview.clearPreview();
-    if (!together) overview.setProjection(projection);
-    setPositionPreview(null);
+    previewGenerator(-1);
+    if (puzzle) {
+      if (!visualizationMounted) startSketch();
+      requestAnimationFrame(resizeViz);
+    } else {
+      overview.setProjection(projection);
+    }
     syncStepUi();
-    requestAnimationFrame(resizeViz);
     if (writeUrl) {
       const url = new URL(location.href);
       url.hash = "gallery";
-      if (together) url.searchParams.delete("view");
+      if (puzzle) url.searchParams.delete("view");
       else url.searchParams.set("view", "graph");
-      if (together || projection === "2d") url.searchParams.delete("projection");
+      if (puzzle || projection === "2d") url.searchParams.delete("projection");
       else url.searchParams.set("projection", projection);
       try { history.replaceState(history.state, "", url); } catch (_) {}
     }
   }
-  $("viewPosition").addEventListener("click", () => setView("together"));
-  $("viewGraph").addEventListener("click", () => setView("overview"));
+  $("viewPosition").addEventListener("click", () => setView("puzzle"));
+  $("viewGraph").addEventListener("click", () => setView("graph"));
   for (const button of projectionButtons) {
     button.addEventListener("click", () => {
       if (projection === button.dataset.overviewProjection) return;
       projection = button.dataset.overviewProjection;
-      setView("overview");
+      setView("graph");
     });
   }
 
@@ -440,7 +443,7 @@
     stopRandomWalk();
     randomFrame = null;
     cancelSearch();
-    setPositionPreview(null);
+    previewGenerator(-1);
     stopSweep();
     stopPlayback();
     generatorDemoSteps = trace;
@@ -461,34 +464,17 @@
 
   function selectOverviewPosition(route) {
     const graph = activeGraph();
-    if (viewMode !== "overview" || !isCurrentRoute(route, graph) || !route.moves.length) return;
+    if (viewMode !== "graph" || !isCurrentRoute(route, graph) || !route.moves.length) return;
     const trace = ExhibitMoves.replay(graph, currentState(), route.moves.map(id => graph.generator_names[id]));
     if (trace && stateKeyLocal(trace.at(-1).state) === stateKeyLocal(route.target)) {
       commitTrace(graph, trace);
     }
   }
 
-  function previewNeighbor(id, data) {
-    if (viewMode === "together") setPositionPreview(data, id);
-  }
-
   function previewOverviewPosition(route) {
-    if (viewMode !== "overview") return;
+    if (viewMode !== "graph") return;
     const graph = activeGraph();
-    if (!isCurrentRoute(route, graph) || !route.moves.length) {
-      setPositionPreview(null);
-      return;
-    }
-    const id = route.moves.length === 1 ? route.moves[0] : -1;
-    const edge = id >= 0 ? graph.generator_names[id] : route.moves.length + " moves away";
-    setPositionPreview({...route, edge}, id);
-  }
-
-  function setPositionPreview(data, id = -1) {
-    positionPreview = data;
-    previewGenerator(id);
-    syncPositionStatus();
-    window.Puzzle3d?.refresh();
+    previewGenerator(isCurrentRoute(route, graph) && route.moves.length === 1 ? route.moves[0] : -1);
   }
 
   function syncPositionStatus() {
@@ -497,16 +483,13 @@
     const position = currentState();
     const goal = flattenStateVec(graph.central_state);
     const atGoal = stateKeyLocal(position) === stateKeyLocal(goal);
-    status.classList.toggle("is-preview", Boolean(positionPreview));
-    status.classList.toggle("is-goal", atGoal && !positionPreview);
-    status.hidden = !positionPreview && !atGoal && graph.kind !== "permutation";
-    status.textContent = positionPreview ? "Preview · " + positionPreview.edge :
-      atGoal ? "At goal" : "Order " + position.map(token => token + 1).join(" ");
+    status.classList.toggle("is-goal", atGoal);
+    status.hidden = !atGoal && graph.kind !== "permutation";
+    status.textContent = atGoal ? "At goal" : "Order " + position.map(token => token + 1).join(" ");
   }
 
   function previewGenerator(id) {
     previewMove = id;
-    neighborhood.highlight(id);
     repaintDiagram();
     moveButtons.forEach((button, index) => button.classList.toggle("is-current", index === id));
     const graph = activeGraph();
@@ -671,17 +654,11 @@
     const position = currentState();
     if (current && position.length) {
       $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + position.join(", "));
-      if (positionPreview && (positionPreview.graphId !== current.id ||
-          stateKeyLocal(positionPreview.source) !== stateKeyLocal(position))) {
-        positionPreview = null;
-        previewMove = -1;
-      }
-      if (viewMode === "together") neighborhood.update(current, position);
-      else overview.update(current, position);
+      if (viewMode === "graph") overview.update(current, position);
       syncPositionStatus();
       previewGenerator(previewMove);
     }
-    window.Puzzle3d?.refresh();
+    if (viewMode === "puzzle") window.Puzzle3d?.refresh();
   }
 
   function showGraph() {
@@ -700,12 +677,13 @@
     resetAnim();
     stopPlayback();
 
-    positionPreview = null;
+    previewMove = -1;
     updateGraphHeading();
     renderRail();
     syncStepUi();
     syncToolbar();
-    restartVisualization();
+    disposeVisualization();
+    if (viewMode === "puzzle") startSketch();
 
     savePersistedWalk(g);
   }
@@ -753,15 +731,8 @@
     };
   }
 
-  function getDisplayedFrame() {
-    if (positionPreview) {
-      const {target} = positionPreview;
-      return {s0: target, s1: target, t: 1, edge: null, preview: true};
-    }
-    return getPositionFrame();
-  }
-
-  function restartVisualization() {
+  function disposeVisualization() {
+    visualizationMounted = false;
     if (sizeObserver) { sizeObserver.disconnect(); sizeObserver = null; }
     if (window.Puzzle3d && Puzzle3d.dispose) Puzzle3d.dispose();
     if (p5Ref) {
@@ -772,7 +743,6 @@
     }
     var host = $("p5host");
     if (host) host.innerHTML = "";
-    startSketch();
   }
 
   btnPlay.addEventListener("click", function () {
@@ -797,7 +767,7 @@
     btnPlay.disabled = true;
     const routeKnown = Boolean(knownSolution(activeGraph(), displayed));
     if (!routeKnown) setSolverStatus("Searching for a path to the goal…", "search");
-    setPositionPreview(null);
+    previewGenerator(-1);
 
     setTimeout(function () {
       solutionStepsAsync(displayed, request)
@@ -861,7 +831,7 @@
     cancelSearch();
     stopSweep();
     stopPlayback();
-    setPositionPreview(null);
+    previewGenerator(-1);
     stepIdx = Number(stepSlider.value);
     resetAnim();
     syncStepUi();
@@ -945,7 +915,7 @@
   }
 
   function showWalkPosition(from, to, edge, animate) {
-    setPositionPreview(null);
+    previewGenerator(-1);
     randomFrame = {s0: from, s1: to, edge};
     animT = animate ? 0 : 1;
     animStartMs = animate ? Date.now() : 0;
@@ -1159,12 +1129,12 @@
   var p5Ref = null;
 
   function repaintDiagram() {
-    if (p5Ref) p5Ref.loop();
+    if (viewMode === "puzzle" && p5Ref) p5Ref.loop();
   }
 
   function resizeP5Canvas() {
     var host = $("p5host");
-    if (!p5Ref || !host || host.hidden) return;
+    if (viewMode !== "puzzle" || !p5Ref || !host) return;
     var d = canvasDims(host);
     if (p5Ref.width !== d.w || p5Ref.height !== d.h) p5Ref.resizeCanvas(d.w, d.h);
     repaintDiagram();
@@ -1172,7 +1142,7 @@
 
   function resizeViz() {
     var host = $("p5host");
-    if (!host || host.hidden) return;
+    if (viewMode !== "puzzle" || !host) return;
     if (window.Puzzle3d && Puzzle3d.isActive && Puzzle3d.isActive()) {
       Puzzle3d.resize(host);
     } else {
@@ -1210,6 +1180,7 @@
   function startSketch() {
     var host = $("p5host");
     if (!host) return;
+    visualizationMounted = true;
     host.innerHTML = "";
     var g = activeGraph();
     if (window.ResizeObserver) {
@@ -1218,7 +1189,7 @@
     }
     if (g && graphNeedsPuzzle3d(g) && window.Puzzle3d) {
       try {
-        Puzzle3d.mount(host, {graphId: g.id, getState: getDisplayedFrame});
+        Puzzle3d.mount(host, {graphId: g.id, getState: getPositionFrame});
         requestAnimationFrame(resizeViz);
         return;
       } catch (error) {
@@ -1240,11 +1211,11 @@
       };
       p.draw = function () {
         var g2 = activeGraph();
-        if (host.hidden) {
+        if (viewMode !== "puzzle") {
           p.noLoop();
           return;
         }
-        const {s0, s1, t, edge, preview: isNeighborPreview} = getDisplayedFrame();
+        const {s0, s1, t, edge} = getPositionFrame();
         if (!g2 || !s1.length) {
           p.clear();
           p.fill(diagramInk);
@@ -1254,7 +1225,7 @@
           p.noLoop();
           return;
         }
-        const preview = !isNeighborPreview && t >= 1 && previewMove >= 0 ? {
+        const preview = t >= 1 && previewMove >= 0 ? {
           edge: g2.generator_names[previewMove],
           target: ExhibitMoves.apply(g2, s1, previewMove)
         } : null;
@@ -1267,13 +1238,12 @@
         } else {
           drawStickerPositions(p, s0, s1);
         }
-        if (isNeighborPreview || animT >= 1) p.noLoop();
+        if (animT >= 1) p.noLoop();
       };
     }, host);
     requestAnimationFrame(resizeViz);
   }
 
   showGraph();
-  const requestedView = initialParams.get("view");
-  setView(["graph", "infinite", "overview"].includes(requestedView) ? "overview" : "together", false);
+  setView(viewMode, false);
 })();

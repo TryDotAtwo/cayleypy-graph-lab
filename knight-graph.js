@@ -1,33 +1,42 @@
 (() => {
   "use strict";
 
-  // The knight may move to any point of Z² reached by one of these offsets.
+  const size = 8;
   const forwardMoves = [[1, 2], [2, 1], [2, -1], [1, -2]];
   const moves = [...forwardMoves, ...forwardMoves.map(([dx, dy]) => [-dx, -dy])];
   const goal = [0, 0];
   const ns = "http://www.w3.org/2000/svg";
   const key = point => point.join(",");
-  const label = point => "(" + point.join(", ") + ")";
+  const label = ([x, y]) => "abcdefgh"[x] + (y + 1);
+  const onBoard = ([x, y]) => x >= 0 && y >= 0 && x < size && y < size;
 
   function add([x, y], [dx, dy]) {
     return [x + dx, y + dy];
   }
 
-  function offset([x, y], [ox, oy]) {
-    return [x - ox, y - oy];
+  function neighbors(state) {
+    return moves.map(move => add(state, move)).filter(onBoard);
   }
 
-  // Das and Chatterji, Knight's distance in digital geometry (1988).
-  // https://doi.org/10.1016/0167-8655(88)90105-5
-  function distance([x, y]) {
-    const a = Math.max(Math.abs(x), Math.abs(y));
-    const b = Math.min(Math.abs(x), Math.abs(y));
-    if (a === 1 && b === 0) return 3;
-    if (a === 2 && b === 2) return 4;
-    // A move covers at most two on either axis and three in total, and switches square color.
-    const lower = Math.max(Math.ceil(a / 2), Math.ceil((a + b) / 3));
-    return lower + (lower + a + b) % 2;
+  // These shortest paths account for the finite board's edges and corners.
+  function breadthFirst(start) {
+    const queue = [{state: start, distance: 0, parent: null}];
+    const visited = new Map([[key(start), queue[0]]]);
+    for (let head = 0; head < queue.length; head++) {
+      const parent = queue[head];
+      for (const state of neighbors(parent.state)) {
+        const id = key(state);
+        if (visited.has(id)) continue;
+        const node = {state, distance: parent.distance + 1, parent};
+        visited.set(id, node);
+        queue.push(node);
+      }
+    }
+    return visited;
   }
+
+  const pathsToGoal = breadthFirst(goal);
+  const squares = [...pathsToGoal.values()].map(node => node.state).sort((a, b) => label(a).localeCompare(label(b)));
 
   function svg(tag, attrs = {}) {
     const element = document.createElementNS(ns, tag);
@@ -43,66 +52,55 @@
     return element;
   }
 
-  // Every point within two moves of the current position, with all edges between them.
-  function neighborhood() {
-    const layers = [[{delta: goal, parent: null}], [], []];
-    const nodes = new Map([[key(goal), layers[0][0]]]);
-    for (let depth = 0; depth < 2; depth++) {
-      for (const parent of layers[depth]) {
-        for (const move of moves) {
-          const delta = add(parent.delta, move);
-          if (nodes.has(key(delta))) continue;
-          const node = {delta, parent};
-          nodes.set(key(delta), node);
-          layers[depth + 1].push(node);
-        }
-      }
+  function drawNetwork(graph, interact) {
+    const layers = [];
+    const radii = [0, 23, 43, 64, 83, 101, 116];
+    for (const {state, distance} of pathsToGoal.values()) {
+      (layers[distance] ??= []).push(state);
     }
     const sites = layers.flatMap((ring, depth) => {
-      ring.sort((a, b) => Math.atan2(-a.delta[1], a.delta[0]) - Math.atan2(-b.delta[1], b.delta[0]));
-      return ring.map((site, i) => {
-        const angle = -Math.PI + 2 * Math.PI * (i + .5) / ring.length;
-        const radius = [0, 54, 111][depth];
-        site.x = 138 + radius * Math.cos(angle);
-        site.y = 127 + radius * Math.sin(angle);
-        site.depth = depth;
-        return site;
+      ring.sort(([ax, ay], [bx, by]) => Math.atan2(ay, ax) - Math.atan2(by, bx));
+      return ring.map((state, index) => {
+        const angle = 2 * Math.PI * index / ring.length - Math.PI / 2;
+        const radius = radii[depth];
+        return {state, x: 138 + radius * Math.cos(angle), y: 127 + radius * Math.sin(angle)};
       });
     });
-    return {nodes, sites};
-  }
-
-  function drawNetwork(graph, interact) {
-    const {nodes, sites} = neighborhood();
+    const sitesByKey = new Map(sites.map(site => [key(site.state), site]));
+    const guides = svg("g", {class: "knight-network-guides", "aria-hidden": "true"});
+    guides.append(...radii.slice(1).map(radius => svg("circle", {cx: 138, cy: 127, r: radius})));
     const links = svg("path", {class: "knight-network-edges"});
     const near = svg("path", {class: "knight-network-near"});
     const travel = svg("path", {class: "knight-network-travel"});
     const segment = (a, b) => "M " + a.x + " " + a.y + " L " + b.x + " " + b.y;
     const segments = [];
+    let fromCurrent;
+    let currentNode;
     for (const node of sites) {
       for (const move of forwardMoves) {
-        const next = nodes.get(key(add(node.delta, move)));
+        const next = sitesByKey.get(key(add(node.state, move)));
         if (next) segments.push(segment(node, next));
       }
     }
     links.setAttribute("d", segments.join(" "));
-    near.setAttribute("d", sites.filter(node => node.depth === 1).map(node => segment(node.parent, node)).join(" "));
-    graph.append(links, near, travel);
+    graph.append(guides, links, near, travel);
     for (const node of sites) {
-      const attrs = {
-        class: "knight-node knight-node-depth-" + node.depth,
+      const element = svg("g", {
+        class: "knight-node",
         transform: "translate(" + node.x + " " + node.y + ")",
         role: "button",
-        tabindex: node.depth === 0 ? 0 : -1
-      };
-      const size = [7, 5, 3.6][node.depth];
-      node.element = svg("g", attrs);
-      node.element.append(
-        svg("circle", {r: Math.max(size + 4, 10), fill: "transparent"}),
-        svg("circle", {r: size, class: "knight-node-dot"})
+        tabindex: "-1",
+        "data-position": key(node.state),
+        "aria-label": "Set position " + label(node.state)
+      });
+      element.classList.toggle("is-goal", key(node.state) === key(goal));
+      element.append(
+        svg("circle", {r: "8.5", fill: "transparent"}),
+        svg("circle", {r: "3.7", class: "knight-node-dot"})
       );
-      interact(node.element);
-      graph.append(node.element);
+      node.element = element;
+      interact(element);
+      graph.append(element);
     }
     const controls = sites.map(site => site.element);
     graph.addEventListener("keydown", event => {
@@ -119,46 +117,41 @@
     });
 
     return {
-      positions(current) {
-        return sites.map(node => add(current, node.delta));
-      },
       update(current) {
-        for (const node of sites) {
-          const state = add(current, node.delta);
-          node.element.dataset.position = key(state);
-          node.element.classList.toggle("is-goal", key(state) === key(goal));
-          node.element.setAttribute("aria-label", "Set position " + label(state));
-          node.element.setAttribute("aria-pressed", String(node.depth === 0));
+        currentNode = sitesByKey.get(key(current));
+        fromCurrent = breadthFirst(current);
+        near.setAttribute("d", neighbors(current)
+          .map(state => segment(currentNode, sitesByKey.get(key(state)))).join(" "));
+        for (const site of sites) {
+          const selected = site === currentNode;
+          site.element.classList.toggle("is-current", selected);
+          site.element.setAttribute("tabindex", selected ? "0" : "-1");
+          site.element.setAttribute("aria-pressed", String(selected));
         }
       },
-      highlight(current, preview, previous) {
+      highlight(preview, previous) {
         const target = preview ?? previous;
-        const selected = target && nodes.get(key(offset(target, current)));
-        const segments = [];
+        const selected = target && fromCurrent.get(key(target));
+        const active = preview && sitesByKey.get(key(preview));
+        const route = [];
         for (let node = selected; node?.parent; node = node.parent) {
-          segments.push(segment(node.parent, node));
+          route.push(segment(sitesByKey.get(key(node.parent.state)), sitesByKey.get(key(node.state))));
         }
-        travel.setAttribute("d", segments.join(" "));
+        travel.setAttribute("d", route.join(" "));
         travel.classList.toggle("is-preview", Boolean(preview));
-        for (const {element} of sites) element.classList.toggle("is-preview", Boolean(preview) && element === selected?.element);
+        for (const site of sites) site.element.classList.toggle("is-preview", site === active);
       },
       focusCurrent() {
-        controls[0].focus({preventScroll: true});
+        currentNode.element.focus({preventScroll: true});
       }
     };
   }
 
   function mount(host) {
     const graph = host.querySelector("#knight-network");
-    const compact = host.hasAttribute("data-compact");
-    const radius = compact ? 3 : 4;
-    const count = 2 * radius + 1;
     const initial = graph ? [4, 2] : [3, 2];
-    const initialCenter = [2, 1];
     host.classList.add("knight-graph");
     let current = initial;
-    let center = initialCenter;
-    let displayedCenter = center;
     let previous = null;
     let preview = null;
     let clickedPointer = null;
@@ -166,10 +159,10 @@
     const board = document.createElement("div");
     board.className = "knight-board";
     board.setAttribute("role", "group");
-    board.setAttribute("aria-label", "Knight moves on an infinite chessboard");
-    board.style.setProperty("--knight-cells", count);
+    board.setAttribute("aria-label", "Knight moves on an eight-by-eight chessboard");
+    board.style.setProperty("--knight-cells", size);
 
-    const artwork = svg("svg", {viewBox: "0 0 " + count + " " + count, "aria-hidden": "true"});
+    const artwork = svg("svg", {viewBox: "0 0 " + size + " " + size, "aria-hidden": "true"});
     const squareLayer = svg("g", {class: "knight-squares"});
     const mesh = svg("path", {class: "knight-mesh"});
     const routeLayer = svg("g", {class: "knight-routes"});
@@ -233,20 +226,20 @@
     const picker = host.querySelector("#knight-state");
     const walkButton = host.querySelector("#knight-walk");
     const walk = walkButton && window.PuzzleWalk.mount(walkButton, () => {
-      commit(add(current, moves[Math.floor(Math.random() * moves.length)]));
+      const legal = neighbors(current);
+      commit(legal[Math.floor(Math.random() * legal.length)]);
     });
     step.addEventListener("click", () => {
-      const remaining = distance(current);
-      const next = moves.find(move => distance(add(current, move)) < remaining);
-      if (next) choose(add(current, next));
+      const step = pathsToGoal.get(key(current)).parent;
+      if (step) choose(step.state);
     });
     reset.addEventListener("click", () => {
       walk?.stop();
       current = initial;
-      center = initialCenter;
       previous = null;
       render();
     });
+    picker?.append(...squares.map(point => new Option(label(point), key(point))));
     picker?.addEventListener("change", () => choose(picker.value.split(",").map(Number)));
     if (graph) {
       host.addEventListener("puzzlehide", () => show(null));
@@ -256,33 +249,24 @@
       controls.append(status, step, reset);
       const note = document.createElement("p");
       note.className = "knight-note";
-      note.textContent = "Reach the orange square at (0, 0). The view follows the knight.";
+      note.textContent = "Select a marked square to move the knight.";
       host.append(controls, note);
     }
 
     function square([x, y]) {
-      return [x - displayedCenter[0] + radius, displayedCenter[1] + radius - y];
+      return [x, size - 1 - y];
     }
 
     function place(element, state) {
       const [column, row] = square(state);
-      if (column < 0 || column >= count || row < 0 || row >= count) return false;
       element.style.gridColumn = column + 1;
       element.style.gridRow = row + 1;
-      return true;
-    }
-
-    function fitCenter(state, margin) {
-      const inset = radius - margin;
-      return state.map((coordinate, axis) => Math.max(
-        coordinate - inset, Math.min(coordinate + inset, center[axis])
-      ));
     }
 
     function commit(next) {
+      if (!onBoard(next)) return;
       if (key(current) !== key(next)) previous = current;
       current = next;
-      center = fitCenter(current, 2);
       render();
     }
 
@@ -295,8 +279,6 @@
       const next = state && key(state) !== key(current) ? state : null;
       if (key(next ?? []) === key(preview ?? [])) return;
       preview = next;
-      const wantedCenter = preview ? fitCenter(preview, 0) : center;
-      if (key(wantedCenter) !== key(displayedCenter)) paintBoard(wantedCenter);
       paintPreview();
     }
 
@@ -306,74 +288,73 @@
         destination.classList.toggle("is-preview", index === moveIndex);
         svgEdges[index].classList.toggle("is-preview", index === moveIndex);
       }
-      ghost.hidden = !preview || !place(ghost, preview);
+      ghost.hidden = !preview;
+      if (preview) place(ghost, preview);
       piece.classList.toggle("is-previewing", Boolean(preview));
       if (preview) board.dataset.preview = key(preview);
       else delete board.dataset.preview;
-      network?.highlight(current, preview, previous);
+      network?.highlight(preview, previous);
     }
 
-    function paintBoard(viewCenter) {
-      displayedCenter = viewCenter;
-      const squares = document.createDocumentFragment();
+    function drawBoard() {
+      const tiles = document.createDocumentFragment();
       const links = [];
-      for (let row = 0; row < count; row += 1) {
-        for (let column = 0; column < count; column += 1) {
-          const x = displayedCenter[0] + column - radius;
-          const y = displayedCenter[1] + radius - row;
-          squares.append(svg("rect", {
-            x: column, y: row, width: 1, height: 1,
-            class: (x + y) % 2 === 0 ? "knight-cell-light" : "knight-cell-dark"
-          }));
-          if (!graph) {
-            for (const [dx, dy] of forwardMoves) {
-              const nextColumn = column + dx;
-              const nextRow = row - dy;
-              if (nextColumn >= count || nextRow < 0 || nextRow >= count) continue;
-              links.push("M", column + .5, row + .5, "L", nextColumn + .5, nextRow + .5);
-            }
+      for (const state of squares) {
+        const [column, row] = square(state);
+        tiles.append(svg("rect", {
+          x: column, y: row, width: 1, height: 1,
+          class: (state[0] + state[1]) % 2 === 0 ? "knight-cell-dark" : "knight-cell-light"
+        }));
+        if (!graph) {
+          for (const move of forwardMoves) {
+            const target = add(state, move);
+            if (!onBoard(target)) continue;
+            const [nextColumn, nextRow] = square(target);
+            links.push("M", column + .5, row + .5, "L", nextColumn + .5, nextRow + .5);
           }
         }
       }
-      squareLayer.replaceChildren(squares);
+      squareLayer.append(tiles);
       mesh.setAttribute("d", links.join(" "));
       const [ox, oy] = square(goal);
       origin.setAttribute("x", ox + .115);
       origin.setAttribute("y", oy + .115);
-      const [column, row] = square(current);
-      place(piece, current);
-      for (let index = 0; index < moves.length; index += 1) {
-        const target = add(current, moves[index]);
-        const [tx, ty] = square(target);
-        const edge = svgEdges[index];
-        edge.setAttribute("x1", column + .5);
-        edge.setAttribute("y1", row + .5);
-        edge.setAttribute("x2", tx + .5);
-        edge.setAttribute("y2", ty + .5);
-        const destination = destinations[index];
-        destination.hidden = !place(destination, target);
-        destination.classList.toggle("is-goal", distance(target) === 0);
-        destination.setAttribute("aria-label", "Move to " + label(target));
-        destination.dataset.position = key(target);
-      }
     }
 
     function render() {
       preview = null;
-      paintBoard(center);
-      paintPreview();
-      const left = distance(current);
-      board.dataset.position = key(current);
-      status.textContent = (graph ? "" : label(current) + " · ") +
-        (left === 0 ? "At goal" : left + (left === 1 ? " move to goal" : " moves to goal"));
-      step.disabled = left === 0;
-      if (network) {
-        network.update(current);
-        picker.replaceChildren(...network.positions(current).map(point => new Option(label(point), key(point))));
-        picker.value = key(current);
+      place(piece, current);
+      const [column, row] = square(current);
+      for (const [index, destination] of destinations.entries()) {
+        const target = add(current, moves[index]);
+        destination.hidden = !onBoard(target);
+        const edge = svgEdges[index];
+        if (destination.hidden) {
+          edge.setAttribute("display", "none");
+          continue;
+        }
+        const [tx, ty] = square(target);
+        edge.removeAttribute("display");
+        edge.setAttribute("x1", column + .5);
+        edge.setAttribute("y1", row + .5);
+        edge.setAttribute("x2", tx + .5);
+        edge.setAttribute("y2", ty + .5);
+        place(destination, target);
+        destination.classList.toggle("is-goal", key(target) === key(goal));
+        destination.setAttribute("aria-label", "Move to " + label(target));
+        destination.dataset.position = key(target);
       }
+      board.dataset.position = key(current);
+      const {distance} = pathsToGoal.get(key(current));
+      status.textContent = (graph ? "" : label(current) + " · ") +
+        (distance === 0 ? "At a1" : distance + (distance === 1 ? " move to a1" : " moves to a1"));
+      step.disabled = distance === 0;
+      network?.update(current);
+      if (picker) picker.value = key(current);
+      paintPreview();
     }
 
+    drawBoard();
     render();
   }
 

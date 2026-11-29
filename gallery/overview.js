@@ -4,17 +4,19 @@ window.GalleryOverview = (() => {
 
   const TAU = 2 * Math.PI;
   const MAX_DRAWN_EDGES = 8500;
+  const MAX_STATE_CARDS = 18;
   const ARROW_ROTATION = {ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, -.2], ArrowDown: [0, .2]};
   const stateKey = state => state.join(",");
   const formatCount = new Intl.NumberFormat("en");
 
   function layout(model, width, height) {
     const depth = model.depthReached;
+    const sparse = model.nodes.length <= MAX_STATE_CARDS;
     const rings = Array.from({length: depth + 1}, () => []);
     for (const node of model.nodes) rings[node.depth].push(node);
     const center = {x: width / 2, y: height / 2, angle: -Math.PI / 2};
-    const ratio = Math.max(1, Math.min(1.32, width / height));
-    const radius = Math.min(width / ratio, height) / 2 - 12;
+    const ratio = Math.max(1, Math.min(sparse ? 1.65 : 1.32, width / height));
+    const radius = Math.min(width / ratio, height) / 2 - (sparse ? 23 : 12);
     const points = [center];
     const boundaries = [0];
     const total = model.nodes.length - 1;
@@ -27,8 +29,9 @@ window.GalleryOverview = (() => {
       boundaries.push(outside);
       const middle = (inside + outside) / 2;
       const thickness = outside - inside;
-      const rowCount = Math.max(1, Math.round(Math.sqrt(ring.length * thickness / (TAU * middle))));
-      const rows = Array.from({length: rowCount}, (_, i) => inside + thickness * (i + .65) / (rowCount + .3));
+      const rowCount = sparse ? 1 : Math.max(1, Math.round(Math.sqrt(ring.length * thickness / (TAU * middle))));
+      const rows = sparse && rowCount === 1 ? [inside + thickness * .9] :
+        Array.from({length: rowCount}, (_, i) => inside + thickness * (i + .65) / (rowCount + .3));
       const weight = rows.reduce((sum, r) => sum + r, 0);
       const slots = [];
       let accounting = 0;
@@ -79,6 +82,57 @@ window.GalleryOverview = (() => {
     path.lineTo(x - size * ux + size * .55 * uy, y - size * uy - size * .55 * ux);
     path.lineTo(x - size * ux - size * .55 * uy, y - size * uy + size * .55 * ux);
     path.closePath();
+  }
+
+  function insideCard(x, y, card, gap = 0) {
+    return Math.abs(x - card.x) <= card.width / 2 + gap && Math.abs(y - card.y) <= card.height / 2 + gap;
+  }
+
+  function stateCards(points, width, height, goalId) {
+    if (points.length > MAX_STATE_CARDS) return [];
+    const cardWidth = Math.max(52, Math.min(76, width * .18, height * .2));
+    const cardHeight = Math.max(42, cardWidth * .72);
+    const order = points.map((_, id) => id).sort((a, b) => (points[b].z ?? 0) - (points[a].z ?? 0));
+    const cards = [], placed = [];
+    for (const id of new Set([0, ...(goalId > 0 ? [goalId] : []), ...order])) {
+      const {x, y} = points[id];
+      const card = {x, y, width: cardWidth, height: cardHeight};
+      if (x < cardWidth / 2 + 3 || x > width - cardWidth / 2 - 3 ||
+          y < cardHeight / 2 + 3 || y > height - cardHeight / 2 - 3) continue;
+      if (points.some((point, other) => id !== other && insideCard(point.x, point.y, card, 5))) continue;
+      if (placed.some(other => Math.abs(x - other.x) < cardWidth + 3 && Math.abs(y - other.y) < cardHeight + 3)) continue;
+      cards[id] = card;
+      placed.push(card);
+    }
+    return cards;
+  }
+
+  function cardEndpoint(point, toward, card) {
+    if (!card) return point;
+    const dx = toward.x - point.x, dy = toward.y - point.y;
+    if (!dx && !dy) return point;
+    const fraction = Math.min(card.width / 2 / Math.abs(dx), card.height / 2 / Math.abs(dy));
+    return {x: point.x + dx * fraction, y: point.y + dy * fraction};
+  }
+
+  function previewCard(point, width, height, points) {
+    const cardWidth = Math.min(94, width * .42), cardHeight = 68, gap = 14;
+    const dx = cardWidth / 2 + gap, dy = cardHeight / 2 + gap;
+    const clip = (value, size, edge) => Math.max(size / 2 + 5, Math.min(edge - size / 2 - 5, value));
+    const choices = [[dx, 0], [-dx, 0], [0, dy], [0, -dy]].map(([x, y]) => ({
+      x: clip(point.x + x, cardWidth, width),
+      y: clip(point.y + y, cardHeight, height),
+      width: cardWidth,
+      height: cardHeight
+    })).filter(card => !insideCard(point.x, point.y, card, gap - 1));
+    let best = choices[0], coverage = Infinity;
+    for (const card of choices) {
+      const covered = points.reduce((count, other) => count + Number(insideCard(other.x, other.y, card, 2)), 0);
+      if (covered >= coverage) continue;
+      best = card;
+      coverage = covered;
+    }
+    return best;
   }
 
   function parentEdge(nodes, {source, target}) {
@@ -140,7 +194,7 @@ window.GalleryOverview = (() => {
     const touch = matchMedia("(hover: none)");
     let graph, origin, originKey, generators, fullModel, model, build, geometry, colors;
     let baseWidth = 0, baseHeight = 0, focusId = 0, goalId = -1, frame = 0;
-    let requestedDepth = Infinity;
+    let requestedDepth = 1, cards = [];
     let projection = "2d", spatial, yaw = .45, pitch = -.27, cameraFrame = 0;
     let drag = null, ignoreClick = false;
 
@@ -150,7 +204,8 @@ window.GalleryOverview = (() => {
       return {
         ring: get("overview-ring"), band: get("overview-band"), edge: get("overview-edge"),
         tree: get("overview-tree"), dot: get("overview-dot"), goal: get("overview-goal"),
-        ink: get("ink"), surface: get("gallery-surface"), accent: get("accent")
+        ink: get("ink"), surface: get("gallery-surface"), accent: get("accent"),
+        card: get("paper"), cardEdge: get("gallery-edge"),
       };
     }
 
@@ -188,6 +243,7 @@ window.GalleryOverview = (() => {
       if (!model || !geometry) return;
       colors = palette();
       const {points, center} = geometry;
+      cards = window.GalleryStateThumbnails ? stateCards(points, baseWidth, baseHeight, goalId) : [];
       background.clearRect(0, 0, baseWidth, baseHeight);
       paintGuides();
       const opacity = projection === "3d" ? [.28, .6, 1] : [1];
@@ -198,12 +254,14 @@ window.GalleryOverview = (() => {
         const a = points[source], b = points[target];
         const group = groupAt((a.z + b.z) / 2);
         segment(primary ? group.tree : group.links, a, b);
-        if (points.length <= 90 && !bidirectional) arrow(group.arrows, a, b, 4);
+        if (points.length <= 90 && !bidirectional) {
+          arrow(group.arrows, cardEndpoint(a, b, cards[source]), cardEndpoint(b, a, cards[target]), 4);
+        }
       }
       const radius = points.length > 750 ? 1.45 : points.length > 230 ? 2 : points.length > 70 ? 2.6 : 3.7;
       for (let i = 1; i < points.length; i++) {
         const point = points[i];
-        if (i !== goalId) dot(groupAt(point.z).dots, point, radius * (point.perspective ?? 1));
+        if (i !== goalId && !cards[i]) dot(groupAt(point.z).dots, point, radius * (point.perspective ?? 1));
       }
       const linkOpacity = points.length > 700 ? .24 : points.length > 230 ? .45 : 1;
       const treeOpacity = points.length > 700 ? .55 : points.length > 230 ? .68 : 1;
@@ -222,9 +280,21 @@ window.GalleryOverview = (() => {
         background.fill(dots);
       }
       background.globalAlpha = 1;
-      if (goalId > 0) paintMark(background, points[goalId], colors.goal, 4);
-      paintMark(background, center, goalId === 0 ? colors.goal : colors.ink, 5);
+      if (goalId > 0 && !cards[goalId]) paintMark(background, points[goalId], colors.goal, 4);
+      if (!cards[0]) paintMark(background, center, goalId === 0 ? colors.goal : colors.ink, 5);
       requestPaint();
+    }
+
+    function paintCard(id, card, active = false) {
+      const {x, y, width, height} = card;
+      const outline = new Path2D();
+      outline.roundRect(x - width / 2, y - height / 2, width, height, 7);
+      ctx.fillStyle = colors.card;
+      ctx.fill(outline);
+      ctx.strokeStyle = active ? colors.accent : id === goalId ? colors.goal : id === 0 ? colors.ink : colors.cardEdge;
+      ctx.lineWidth = active || id === 0 ? 1.8 : 1;
+      ctx.stroke(outline);
+      GalleryStateThumbnails.draw(ctx, graph, model.nodes[id].state, x, y, width - 8, height - 8);
     }
 
     function paintMark(context, point, color, radius) {
@@ -243,12 +313,7 @@ window.GalleryOverview = (() => {
       return path.reverse();
     }
 
-    function paint() {
-      frame = 0;
-      if (!model || !geometry) return;
-      ctx.clearRect(0, 0, baseWidth, baseHeight);
-      ctx.drawImage(layer, 0, 0, baseWidth, baseHeight);
-      if (!focusId) return;
+    function paintRoute() {
       const {points} = geometry;
       const highlighted = pathIds(focusId);
       const route = new Path2D(), tips = new Path2D();
@@ -257,7 +322,8 @@ window.GalleryOverview = (() => {
       for (let i = 1; i < highlighted.length; i++) {
         const point = points[highlighted[i]];
         route.lineTo(point.x, point.y);
-        arrow(tips, points[highlighted[i - 1]], point, 5);
+        const previous = points[highlighted[i - 1]];
+        arrow(tips, cardEndpoint(previous, point, cards[highlighted[i - 1]]), cardEndpoint(point, previous, cards[highlighted[i]]), 5);
       }
       ctx.strokeStyle = colors.surface;
       ctx.lineWidth = 5;
@@ -267,7 +333,26 @@ window.GalleryOverview = (() => {
       ctx.lineWidth = 2.2;
       ctx.stroke(route);
       ctx.fill(tips);
-      paintMark(ctx, points[focusId], colors.accent, 5);
+      if (!cards[focusId]) paintMark(ctx, points[focusId], colors.accent, 5);
+    }
+
+    function paint() {
+      frame = 0;
+      if (!model || !geometry) return;
+      ctx.clearRect(0, 0, baseWidth, baseHeight);
+      ctx.drawImage(layer, 0, 0, baseWidth, baseHeight);
+      if (focusId) paintRoute();
+      cards.forEach((card, id) => paintCard(id, card, id === focusId && focusId > 0));
+      if (!focusId || cards[focusId] || !window.GalleryStateThumbnails) return;
+      const {points} = geometry, point = points[focusId];
+      const card = previewCard(point, baseWidth, baseHeight, points);
+      if (!card) return;
+      const leader = new Path2D();
+      segment(leader, point, cardEndpoint(card, point, card));
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = colors.accent;
+      ctx.stroke(leader);
+      paintCard(focusId, card, true);
     }
 
     function requestPaint() {
@@ -319,11 +404,13 @@ window.GalleryOverview = (() => {
         onPreview(next ? payload(next) : null);
       }
       note.classList.toggle("is-preview", Boolean(next));
+      canvas.toggleAttribute("data-has-target", Boolean(next));
       if (next) {
-        const {state, depth} = model.nodes[next];
+        const {state, depth, generator} = model.nodes[next];
         const label = next === goalId ? "Goal" : graph.kind === "permutation" && state.length <= 8 ?
           state.map(value => value + 1).join("") : `State ${next + 1}`;
-        note.textContent = `${label} · ${depth} ${depth === 1 ? "move" : "moves"} from here`;
+        const move = depth === 1 ? graph.generator_names[generator] : "";
+        note.textContent = `${move ? move + " · " : ""}${label} · ${depth} ${depth === 1 ? "move" : "moves"} from here`;
       } else {
         note.textContent = projection === "3d" ? (touch.matches ? "Drag to rotate · tap to move" : "Drag to rotate · click to move") :
           touch.matches ? "Tap a state to follow its path." : "Hover to preview · click to follow";
@@ -335,6 +422,8 @@ window.GalleryOverview = (() => {
       if (!model || !geometry) return 0;
       const bounds = canvas.getBoundingClientRect();
       const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+      const cardId = cards.findIndex(card => card && insideCard(x, y, card));
+      if (cardId >= 0) return cardId;
       let best = 0, distance = tolerance * tolerance;
       geometry.points.forEach((point, id) => {
         const candidate = (point.x - x) ** 2 + (point.y - y) ** 2;

@@ -22,9 +22,9 @@
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
-  <link rel="stylesheet" href="knight-graph.css?v=2">
-  <link rel="stylesheet" href="gallery/gallery.css?v=distance-1">
-  <link rel="stylesheet" href="gallery/overview.css?v=distance-1">
+  <link rel="stylesheet" href="knight-graph.css?v=3">
+  <link rel="stylesheet" href="gallery/gallery.css?v=puzzle-graph-1">
+  <link rel="stylesheet" href="gallery/overview.css?v=puzzle-graph-1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -118,7 +118,7 @@
         </div>
         <div id="hero-knight-panel" class="mode-sheet" aria-labelledby="hero-knight-title" hidden>
           <h2 id="hero-knight-title">Knight’s moves</h2>
-          <p>Find your way home on a chessboard with no edge.</p>
+          <p>Find your way to a1 on an 8×8 chessboard.</p>
           <div data-knight-graph data-compact></div>
         </div>
       </section>
@@ -299,13 +299,13 @@
           <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" data-knight-graph hidden>
             <div class="views-pair knight-pair">
               <figure class="views-figure views-flat">
-                <figcaption>41 nearby positions</figcaption>
-                <p class="views-note">The rings are one and two moves away. Select a dot to set the board.</p>
-                <svg id="knight-network" viewBox="0 0 276 254" role="group" aria-label="Knight graph within two moves. Use arrow keys to explore and Enter to select."></svg>
+                <figcaption>64 squares</figcaption>
+                <p class="views-note">Each ring is one move farther from a1. Select a dot to set the board.</p>
+                <svg id="knight-network" viewBox="0 0 276 254" role="group" aria-label="Full eight-by-eight knight graph. Use arrow keys to explore and Enter to select."></svg>
               </figure>
               <figure class="views-figure views-spatial">
-                <figcaption>Reach the orange square</figcaption>
-                <p class="views-note">Select a marked square to move the knight. The board follows you.</p>
+                <figcaption>Reach a1</figcaption>
+                <p class="views-note">Select a marked square to move the knight.</p>
                 <div id="knight-board"></div>
               </figure>
             </div>
@@ -347,23 +347,22 @@
             </div>
             <div class="gallery-view-controls">
               <div class="gallery-views" role="group" aria-label="Gallery view">
-                <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Neighbors</button>
-                <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryPosition galleryOverview">Graph overview</button>
+                <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition">Puzzle</button>
+                <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryOverview">Graph</button>
               </div>
-              <div class="gallery-projections" id="galleryProjections" role="group" aria-label="Graph overview mode" hidden>
+              <div class="gallery-projections" id="galleryProjections" role="group" aria-label="Graph projection" hidden>
                 <button type="button" data-overview-projection="2d" aria-pressed="true" aria-controls="galleryOverview">2D</button>
                 <button type="button" data-overview-projection="3d" aria-pressed="false" aria-controls="galleryOverview">3D</button>
               </div>
             </div>
           </header>
-          <div class="gallery-deck" id="galleryDeck" data-view="together">
+          <div class="gallery-deck" id="galleryDeck">
             <div class="gallery-display">
-              <div class="gallery-stage" id="galleryStage" data-view="together">
+              <div class="gallery-stage" id="galleryStage">
                 <div class="gallery-position-frame" id="galleryPosition">
                   <div id="p5host" role="group" aria-label="Animated graph state"></div>
                   <span id="positionStatus" class="position-status" hidden></span>
                 </div>
-                <div id="neighborhood" class="neighborhood"></div>
                 <div id="galleryOverview" class="state-overview" hidden></div>
               </div>
               <div class="gallery-timeline">
@@ -484,18 +483,18 @@
   <script src="slide-demo.js?v=theme"></script>
   <script src="lights-out.js?v=1"></script>
   <script src="puzzle-examples.js?v=puzzle-gallery"></script>
-  <script src="knight-graph.js?v=2"></script>
+  <script src="knight-graph.js?v=3"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>
   <script defer src="gallery/cayley_prepare.js?v=paired-1"></script>
   <script defer src="gallery/cayley_runtime.js?v=paired-1"></script>
   <script defer src="gallery/exhibit-moves.js?v=paired-1"></script>
-  <script defer src="gallery/puzzle_3d.js?v=paired-2"></script>
+  <script defer src="gallery/puzzle_3d.js?v=puzzle-graph-1"></script>
+  <script defer src="gallery/state-thumbnails.js?v=1"></script>
   <script defer src="gallery/permutation-diagrams.js?v=paired-1"></script>
-  <script defer src="gallery/neighborhood.js?v=paired-1"></script>
   <script defer src="gallery/overview-model.js?v=distance-1"></script>
   <script defer src="gallery/overview-3d.js?v=1"></script>
-  <script defer src="gallery/overview.js?v=distance-1"></script>
-  <script defer src="gallery/gallery.js?v=distance-1"></script>
+  <script defer src="gallery/overview.js?v=puzzle-graph-1"></script>
+  <script defer src="gallery/gallery.js?v=puzzle-graph-1"></script>
 </body>
 </html>
