@@ -23,6 +23,13 @@ window.Puzzle3d = (() => {
     [247, 137, 38],
     [244, 201, 61],
   ];
+  // The tetrahedron vertices are the upper, rear, right and left tips.
+  const tetraVertices = [
+    [0, 1.5, 0],
+    [0, -0.5, -Math.SQRT2],
+    [Math.sqrt(1.5), -0.5, Math.SQRT1_2],
+    [-Math.sqrt(1.5), -0.5, Math.SQRT1_2],
+  ];
   const add = (a, b) => a.map((x, i) => x + b[i]);
   const sub = (a, b) => a.map((x, i) => x - b[i]);
   const mul = (a, k) => a.map((x) => x * k);
@@ -107,7 +114,7 @@ window.Puzzle3d = (() => {
         ].map(([a, b]) => add(middle, add(mul(col, a * 0.498), mul(row, b * 0.498))));
         const exterior = dot(piece, normal) === h;
         const index = exterior ? face * n * n + (dot(piece, row) + h) * n + dot(piece, col) + h : -1;
-        const panel = { center: middle, normal: normal, vertices: corners, piece: piece, index: index };
+        const panel = { center: middle, normal, vertices: corners, piece, index, face };
         panels.push(panel);
         if (exterior) stickers[index] = panel;
       }
@@ -135,21 +142,49 @@ window.Puzzle3d = (() => {
       turns: bindTurns(stickers, candidates, graph),
       radius: (n * Math.sqrt(3)) / 2,
       pigment: (id) => id,
+      netSize: [4, 3],
+      netPoint(face, point) {
+        const [x, y] = [
+          [1, 0],
+          [1, 1],
+          [2, 1],
+          [3, 1],
+          [0, 1],
+          [1, 2],
+        ][face];
+        return [x + 0.5 + dot(point, columns[face]) / n, y + 0.5 + dot(point, rows[face]) / n];
+      },
     };
+  }
+
+  // The downward face is unfolded into the central inverted triangle. Its
+  // three neighbors remain joined along their shared physical edges.
+  const tetraNetHeight = Math.sqrt(3);
+  function tetraNetPoint(face, point) {
+    const upper = [
+      [0, 0],
+      [1, 0],
+      [0, tetraNetHeight],
+      [2, tetraNetHeight],
+    ][face];
+    const coords = [upper, [1, tetraNetHeight], [1.5, tetraNetHeight / 2], [0.5, tetraNetHeight / 2]];
+    return tetraVertices.reduce(
+      (sum, vertex, i) => {
+        if (i === face) return sum;
+        const weight = (1 + (3 * dot(point, vertex)) / 2.25) / 4;
+        return add(sum, mul(coords[i], weight));
+      },
+      [0, 0],
+    );
   }
 
   function tetrahedron(graph) {
     // Vertices in CayleyPy tip order u,b,r,l. For each opposite face its nine
     // triangular cells are enumerated row-wise in barycentric coordinates.
-    const verts = [
-      [0, 1.5, 0],
-      [0, -0.5, -Math.SQRT2],
-      [Math.sqrt(1.5), -0.5, Math.SQRT1_2],
-      [-Math.sqrt(1.5), -0.5, Math.SQRT1_2],
-    ];
+    const verts = tetraVertices;
     const labels = [
-      27, 15, 7, 21, 33, 10, 18, 5, 30, 24, 12, 0, 22, 34, 9, 20, 4, 32, 26, 14, 1, 23, 35, 2, 16, 6,
-      28, 25, 13, 8, 19, 31, 3, 17, 11, 29,
+      27, 15, 7, 21, 33, 10, 18, 5, 30, 24, 12, 0, 22, 34, 9, 20, 4, 32, 26, 14, 1, 23, 35, 2, 16, 6, 28,
+      25, 13, 8, 19, 31, 3, 17, 11, 29,
     ];
     const panels = [],
       stickers = new Array(36),
@@ -168,7 +203,7 @@ window.Puzzle3d = (() => {
         const vertices = [a.xyz, b.xyz, c.xyz],
           index = labels[panels.length];
         const bary = a.w.map((v, k) => (v + b.w[k] + c.w[k]) / 3);
-        const panel = { center: center(vertices), normal, vertices, index, bary };
+        const panel = { center: center(vertices), normal, vertices, index, bary, face: f };
         panels.push(panel);
         stickers[index] = panel;
         pigments[index] = [5, 1, 3, 2][f];
@@ -202,27 +237,186 @@ window.Puzzle3d = (() => {
       radius: 1.5,
       pigment: (id) => pigments[id],
       tetra: true,
+      netSize: [2, tetraNetHeight],
+      netPoint: tetraNetPoint,
+    };
+  }
+
+  function pyramorphix(graph) {
+    // Twizzle's Pyramorphix, with orientCenters and addRotations enabled.
+    // Face order below is D, F, L, R. The catalog uses inverse orientation
+    // indices within each orbit (corner or center): 3 * ord + ((3 - ori) % 3).
+    // Each center is one physical sticker, with three reference points.
+    const faces = [
+      {
+        corners: [
+          [1, 3],
+          [2, 9],
+          [3, 6],
+        ],
+        center: 15,
+        markerEdges: [
+          [1, 3],
+          [1, 2],
+          [2, 3],
+        ],
+        pigment: 5,
+      },
+      {
+        corners: [
+          [0, 0],
+          [2, 11],
+          [3, 7],
+        ],
+        center: 12,
+        markerEdges: [
+          [0, 2],
+          [0, 3],
+          [2, 3],
+        ],
+        pigment: 1,
+      },
+      {
+        corners: [
+          [0, 2],
+          [1, 4],
+          [3, 8],
+        ],
+        center: 18,
+        markerEdges: [
+          [1, 3],
+          [0, 3],
+          [0, 1],
+        ],
+        pigment: 2,
+      },
+      {
+        corners: [
+          [0, 1],
+          [1, 5],
+          [2, 10],
+        ],
+        center: 21,
+        markerEdges: [
+          [0, 2],
+          [1, 2],
+          [0, 1],
+        ],
+        pigment: 3,
+      },
+    ];
+    const panels = [];
+    const stickers = new Array(24);
+    const pigments = [];
+    const midpoint = (i, j) => mix(tetraVertices[i], tetraVertices[j], 0.5);
+    for (const [face, spec] of faces.entries()) {
+      const normal = mul(unit(tetraVertices[face]), -1);
+      for (const [i, index] of spec.corners) {
+        const vertices = [tetraVertices[i]];
+        for (const [neighbor] of spec.corners) {
+          if (neighbor !== i) vertices.push(midpoint(i, neighbor));
+        }
+        const panel = { face, normal, vertices, center: center(vertices), index };
+        stickers[index] = panel;
+        pigments[index] = spec.pigment;
+        panels.push(panel);
+      }
+      const vertices = spec.markerEdges.map(([i, j]) => midpoint(i, j));
+      const middle = center(vertices);
+      const markers = vertices.map((v, i) => {
+        const index = spec.center + i;
+        const point = mix(middle, v, 0.45);
+        stickers[index] = { center: point };
+        pigments[index] = spec.pigment;
+        return { index, point };
+      });
+      panels.push({ face, normal, vertices, center: middle, index: spec.center, markers });
+    }
+    const candidates = [];
+    for (const tip of tetraVertices) {
+      for (const sign of [-1, 1]) {
+        candidates.push({ axis: unit(tip), angle: (sign * 2 * Math.PI) / 3, affects: () => true });
+      }
+    }
+    for (const b of [1, 2, 3]) {
+      const [c, d] = [1, 2, 3].filter((i) => i !== b);
+      const axis = unit(midpoint(0, b));
+      const cut = [midpoint(0, c), midpoint(c, b), midpoint(b, d), midpoint(d, 0)];
+      candidates.push({ axis, angle: Math.PI, affects: () => true });
+      for (const side of [-1, 1]) {
+        candidates.push({
+          axis,
+          angle: Math.PI * side,
+          cut,
+          capNormal: mul(axis, -side),
+          affects: (p) => side * dot(p.center, axis) > 0,
+        });
+      }
+    }
+    return {
+      panels,
+      turns: bindTurns(stickers, candidates, graph),
+      radius: 1.5,
+      pigment: (id) => pigments[id],
+      tetra: true,
+      netSize: [2, tetraNetHeight],
+      netPoint: tetraNetPoint,
     };
   }
 
   function mount(host, { graphId, getState }) {
     dispose();
     const graph = window.__CAYLEY__.graphs.find((g) => g.id === graphId);
-    const model =
-      graphId === "pyraminx" ? tetrahedron(graph) : cube(graph, graphId === "rubik_222" ? 2 : 3);
+    let model;
+    if (graphId === "pyraminx") model = tetrahedron(graph);
+    else if (graphId === "mini_pyramorphix") model = pyramorphix(graph);
+    else model = cube(graph, graphId === "rubik_222" ? 2 : 3);
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y";
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "img");
-    canvas.title = "Drag to rotate. Use the arrow keys to look around.";
+    const orientationHint = "Drag to rotate. Arrow keys rotate the view. Home resets the view.";
+    const views = document.createElement("div");
+    views.className = "solid-views";
+    views.setAttribute("role", "group");
+    views.setAttribute("aria-label", "Puzzle view");
+    const hint = document.createElement("span");
+    hint.className = "solid-hint";
+    hint.setAttribute("aria-hidden", "true");
+    const oldRole = host.getAttribute("role");
+    host.setAttribute("role", "group");
     const ctx = canvas.getContext("2d");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let yaw = model.tetra ? 1.02 : 0.6,
-      pitch = model.tetra ? 0.16 : 0.48,
+    const initialYaw = model.tetra ? 1.02 : 0.6;
+    const initialPitch = model.tetra ? 0.16 : 0.48;
+    let yaw = initialYaw,
+      pitch = initialPitch,
       drag = null,
       raf = 0,
       w = 0,
       h = 0;
+    let mode = "3D";
+    const buttons = ["3D", "Net"].map((name) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = name;
+      button.title = name === "Net" ? "Show all faces unfolded" : "Show the rotatable solid";
+      button.addEventListener("click", () => selectMode(name));
+      views.appendChild(button);
+      return button;
+    });
+    function selectMode(name) {
+      mode = name;
+      for (const button of buttons) {
+        button.setAttribute("aria-pressed", String(button.textContent === mode));
+      }
+      hint.textContent = mode === "3D" ? "Drag to rotate" : "All faces unfolded";
+      canvas.title = mode === "3D" ? orientationHint : hint.textContent;
+      canvas.style.cursor = mode === "3D" ? "grab" : "default";
+      canvas.tabIndex = mode === "3D" ? 0 : -1;
+      syncLabel();
+      refresh();
+    }
     const radius = model.radius,
       lens = radius * 10;
     const light = unit([-0.45, 0.93, 0.8]);
@@ -243,6 +437,33 @@ window.Puzzle3d = (() => {
       ctx.closePath();
       ctx.fill();
     }
+    function drawOrientationMark(position, side) {
+      ctx.beginPath();
+      ctx.arc(position[0], position[1], Math.max(1.7, side * 0.065), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(26, 27, 34, 0.82)";
+      ctx.fill();
+    }
+    function drawNet(state) {
+      const [cols, rows] = model.netSize;
+      const unit = Math.min((w - 28) / cols, (h - 58) / rows);
+      const left = (w - unit * cols) / 2;
+      const top = 34 + (h - 54 - unit * rows) / 2;
+      for (const panel of model.panels) {
+        if (panel.index < 0) continue;
+        function project(point) {
+          const [col, row] = model.netPoint(panel.face, point);
+          return [left + col * unit, top + row * unit];
+        }
+        const corners = panel.vertices.map(project);
+        shape(corners, "#32323a", 0.025);
+        const inset = panel.vertices.map((v) => project(mix(panel.center, v, 0.913)));
+        shape(inset, color(colors[model.pigment(state[panel.index])], 0.98), 0.066);
+        if (panel.markers) {
+          const active = panel.markers.find((marker) => state[marker.index] % 3 === 0);
+          drawOrientationMark(project(active.point), unit * 0.5);
+        }
+      }
+    }
     function paint() {
       raf = 0;
       if (!w || !h) return;
@@ -251,12 +472,13 @@ window.Puzzle3d = (() => {
       const turn = t < 1 ? model.turns.get(st.edge) : null;
       const state = turn ? st.s0 : st.s1;
       if (!state?.length) return;
+      ctx.clearRect(0, 0, w, h);
+      if (mode === "Net") {
+        drawNet(st.s1);
+        return;
+      }
       const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
-      const toward = [
-        Math.sin(yaw) * Math.cos(pitch),
-        Math.sin(pitch),
-        Math.cos(yaw) * Math.cos(pitch),
-      ];
+      const toward = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
       const up = cross(toward, right),
         eye = mul(toward, lens);
       const scale = Math.min(w * 0.45, h * 0.44) / radius;
@@ -277,6 +499,7 @@ window.Puzzle3d = (() => {
           depth: dot(middle, toward),
           index: panel.index,
           vertices: panel.vertices.map(rotated),
+          marker: panel.markers && rotated(panel.markers.find((m) => state[m.index] % 3 === 0).point),
         });
       }
       if (turn?.cut && t > 0) {
@@ -296,7 +519,6 @@ window.Puzzle3d = (() => {
         });
       }
       visible.sort((a, b) => a.depth - b.depth);
-      ctx.clearRect(0, 0, w, h);
       for (const panel of visible) {
         const luminosity = Math.max(0, dot(panel.normal, light));
         const corners = panel.vertices.map(project);
@@ -327,6 +549,12 @@ window.Puzzle3d = (() => {
         grad.addColorStop(0, color(pigment, 0.87 + 0.17 * luminosity));
         grad.addColorStop(1, color(pigment, 0.82 + 0.16 * luminosity));
         shape(sticker, grad, model.tetra ? 0.055 : 0.1);
+        if (panel.marker) {
+          // A dot on one corner of the flat center tracks its orientation.
+          const width = Math.max(...px) - Math.min(...px),
+            height = Math.max(...py) - Math.min(...py);
+          drawOrientationMark(project(panel.marker), Math.min(width, height));
+        }
       }
       if (turn && !reduced.matches) refresh();
     }
@@ -349,7 +577,7 @@ window.Puzzle3d = (() => {
       refresh();
     }
     canvas.addEventListener("pointerdown", (e) => {
-      if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (mode !== "3D" || drag || (e.pointerType === "mouse" && e.button !== 0)) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
       canvas.style.cursor = "grabbing";
@@ -366,6 +594,14 @@ window.Puzzle3d = (() => {
     };
     canvas.addEventListener("lostpointercapture", release);
     canvas.addEventListener("keydown", (e) => {
+      if (mode !== "3D") return;
+      if (e.key === "Home") {
+        e.preventDefault();
+        yaw = initialYaw;
+        pitch = initialPitch;
+        refresh();
+        return;
+      }
       const delta = {
         ArrowLeft: [-0.17, 0],
         ArrowRight: [0.17, 0],
@@ -379,11 +615,11 @@ window.Puzzle3d = (() => {
     });
     function syncLabel() {
       const text = host.getAttribute("aria-label") || graph.title;
-      canvas.setAttribute("aria-label", text + ". Drag or use arrow keys to rotate.");
+      canvas.setAttribute("aria-label", text + ". " + canvas.title);
     }
     const observer = new ResizeObserver(resize);
     reduced.addEventListener("change", refresh);
-    host.replaceChildren(canvas);
+    host.replaceChildren(canvas, views, hint);
     observer.observe(host);
     current = {
       resize,
@@ -396,9 +632,13 @@ window.Puzzle3d = (() => {
         reduced.removeEventListener("change", refresh);
         cancelAnimationFrame(raf);
         canvas.remove();
+        views.remove();
+        hint.remove();
+        if (oldRole) host.setAttribute("role", oldRole);
+        else host.removeAttribute("role");
       },
     };
-    syncLabel();
+    selectMode("3D");
     resize();
   }
   function dispose() {

@@ -9,7 +9,7 @@
   <title>Graph gallery — CayleyPy</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=theme-fit">
-  <link rel="stylesheet" href="gallery/gallery.css?v=gallery-moves">
+  <link rel="stylesheet" href="gallery/gallery.css?v=gallery-studio">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -62,12 +62,14 @@
   <main id="main">
     <div class="frame gallery-intro">
       <h1>Graph gallery<span>.</span></h1>
-      <p>Pick a graph, apply a generator, or find a path to the center.</p>
+      <p>Every position is a vertex. Every legal move is an edge.</p>
     </div>
     <section class="gallery-workspace frame" aria-label="Interactive graph gallery">
       <aside class="gallery-catalog" aria-label="Choose a graph">
-        <div class="catalog-heading"><label for="graphPicker">Graph catalog</label><span id="catalogCount">25 graphs</span></div>
+        <div class="catalog-heading"><label for="graphFilter">Browse examples</label><span id="catalogCount">25 graphs</span></div>
+        <label class="catalog-search"><span aria-hidden="true">⌕</span><input id="graphFilter" type="search" placeholder="Find a graph" autocomplete="off" aria-label="Find a graph"></label>
         <ul id="graphList" class="graph-list"></ul>
+        <p class="catalog-empty" id="graphEmpty" hidden>No matching graphs.</p>
         <div class="catalog-nav">
           <button type="button" id="btnPrev" aria-label="Previous graph">←</button>
           <select id="graphPicker" aria-label="Choose a graph"><option value="pancake">Pancake graph</option></select>
@@ -76,23 +78,41 @@
       </aside>
       <div class="gallery-lab">
         <header class="gallery-current">
-          <h2 id="currentGraphTitle">Pancake graph</h2>
-          <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
+          <div>
+            <h2 id="currentGraphTitle">Pancake graph</h2>
+            <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
+          </div>
+          <div class="gallery-views" role="group" aria-label="View the same position">
+            <button type="button" id="viewPosition" aria-pressed="true" aria-controls="p5host">Position</button>
+            <button type="button" id="viewGraph" aria-pressed="false" aria-controls="neighborhood">Graph</button>
+          </div>
         </header>
-        <div id="p5host" role="img" aria-label="Animated graph state"></div>
-        <div class="gallery-playback">
-          <button type="button" id="btnPlay" class="gallery-primary" title="Find and play a path to the goal">Solve</button>
-          <button type="button" id="btnRandomWalk">Random walk</button>
-          <button type="button" id="btnResetState">Reset to goal</button>
+        <div class="gallery-deck">
+          <div class="gallery-display">
+            <div class="gallery-stage">
+              <div id="p5host" role="group" aria-label="Animated graph state"></div>
+              <div id="neighborhood" class="neighborhood" hidden></div>
+              <span id="positionStatus" class="position-status" hidden></span>
+            </div>
+            <div class="gallery-timeline">
+              <label for="stepSlider" id="stepCap">Step 0 / 0</label>
+              <input type="range" id="stepSlider" min="0" max="0" value="0">
+              <span id="edgePill">Start</span>
+            </div>
+          </div>
+          <div class="gallery-moves">
+            <div class="gallery-generators" id="rail"></div>
+            <div class="gallery-playback">
+              <button type="button" id="btnPlay" class="gallery-primary" title="Find and play a path to the goal">Solve</button>
+              <button type="button" id="btnRandomWalk">Random walk</button>
+              <button type="button" id="btnResetState">Reset to goal</button>
+            </div>
+            <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
+            <p id="mainError" class="main-error" hidden role="alert"></p>
+          </div>
         </div>
-        <div class="gallery-timeline">
-          <label for="stepSlider" id="stepCap">Step 0 / 0</label>
-          <input type="range" id="stepSlider" min="0" max="0" value="0">
-          <span id="edgePill">Start</span>
-        </div>
-        <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
-        <p id="mainError" class="main-error" hidden role="alert"></p>
-        <div class="gallery-generators" id="rail"></div>
+        <p id="graphFact" class="gallery-fact" hidden></p>
+        <div class="gallery-utilities">
         <details class="gallery-settings" id="toolbar">
           <summary>Animation &amp; parameters</summary>
           <div class="gallery-fields">
@@ -104,16 +124,25 @@
           <button type="button" class="gallery-sweep" id="btnGensDemo">Play every generator</button>
           <p id="bakedParams" hidden></p>
         </details>
+        <details class="gallery-settings gallery-python" id="pythonPanel">
+          <summary>Open in Python</summary>
+          <pre class="prepare" id="prepareCode"></pre>
+          <div class="prepare-links"><a href="https://cayleypy.github.io/cayleypy-docs/" target="_blank" rel="noopener">Documentation ↗</a></div>
+        </details>
+        </div>
       </div>
     </section>
   </main>
   <footer><div class="frame footer-in"><a href="index.html" class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>CayleyPy</a><span>Open-source mathematics</span><nav aria-label="Footer"><a href="https://github.com/cayleypy/cayleypy/issues">Contribute</a><a href="https://cayleypy.github.io/cayleypy-docs/">Docs</a><a href="https://github.com/cayleypy/cayleypy">GitHub</a></nav></div></footer>
   <script src="navigation.js?v=1"></script>
   <script src="gallery/vendor/p5.min.js"></script>
-  <script src="gallery/catalog.js?v=gallery-moves"></script>
-  <script src="gallery/cayley_prepare.js?v=gallery-moves"></script>
-  <script src="gallery/cayley_runtime.js?v=gallery-moves"></script>
-  <script src="gallery/puzzle_3d.js?v=gallery-moves"></script>
-  <script src="gallery/gallery.js?v=gallery-moves"></script>
+  <script src="gallery/catalog.js?v=gallery-studio"></script>
+  <script src="gallery/cayley_prepare.js?v=gallery-studio"></script>
+  <script src="gallery/cayley_runtime.js?v=gallery-studio"></script>
+  <script src="gallery/exhibit-moves.js?v=gallery-studio"></script>
+  <script src="gallery/puzzle_3d.js?v=gallery-studio"></script>
+  <script src="gallery/permutation-diagrams.js?v=gallery-studio"></script>
+  <script src="gallery/neighborhood.js?v=gallery-studio"></script>
+  <script src="gallery/gallery.js?v=gallery-studio"></script>
 </body>
 </html>

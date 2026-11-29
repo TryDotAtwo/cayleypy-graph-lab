@@ -23,7 +23,7 @@
 
   function savePersistedWalk(g) {
     if (!g || !g.id || !g.start_state) return;
-    if (!g.client_engine && !(g.kind === "vector" && g.generator_permutations)) return;
+    if (!ExhibitMoves.available(g)) return;
     try {
       var st = g.start_state;
       var path = knownSolution(g, st);
@@ -41,18 +41,10 @@
   graphs.forEach(function (g) {
     if (g.client_engine && window.CayleyClient) {
       CayleyClient.materialize(g);
-    } else if (
-      g.kind === "vector" &&
-      g.generator_permutations &&
-      g.generator_permutations.length &&
-      g._saved_start_state &&
-      window.CayleyClient
-    ) {
-      if (g._saved_start_state.length === g.central_state.length) {
-        const restored = CayleyClient.storedReturnPath(g._saved_start_state, g.central_state,
-          g.generator_permutations, g.generator_names, g._saved_return_moves);
-        setStart(g, g._saved_start_state, restored);
-      }
+    } else if (ExhibitMoves.available(g) && g._saved_start_state?.length === g.central_state.flat().length) {
+      const stored = ExhibitMoves.replay(g, g._saved_start_state, g._saved_return_moves);
+      const restored = stored && stateKeyLocal(stored.at(-1).state) === stateKeyLocal(g.central_state) ? stored : null;
+      setStart(g, g._saved_start_state, restored);
       g._saved_start_state = undefined;
       g._saved_return_moves = undefined;
     }
@@ -92,16 +84,15 @@
     }
   }
 
-  var PAL = [
-    "#ff9877", "#b09bdc", "#efc477", "#8baee2", "#99c5a6", "#ed9cba",
-    "#82c4bf", "#d6aa87", "#b8abd9", "#f6ad7b", "#b9cd82", "#94a5d3"
-  ];
   var diagramInk;
   function readDiagramColors() {
     diagramInk = document.documentElement.dataset.theme === "dark" ? "#d5cce3" : "#514a60";
   }
   readDiagramColors();
-  window.addEventListener("cayley-themechange", readDiagramColors);
+  window.addEventListener("cayley-themechange", () => {
+    readDiagramColors();
+    repaintDiagram();
+  });
 
   function $(id) {
     return document.getElementById(id);
@@ -148,7 +139,7 @@
   function rememberReturn(graph, trace) {
     const onward = knownSolution(graph, trace[0].state);
     if (!onward) return;
-    const back = CayleyClient.reverseTrace(trace, graph.generator_permutations, graph.generator_names);
+    const back = ExhibitMoves.reverse(graph, trace);
     if (back) graph._known_return = back.concat(onward.slice(1));
   }
 
@@ -192,20 +183,6 @@
     }));
     graph._play_solution_cache = normalized;
     return normalized;
-  }
-
-  /** Индекс элемента со значением val (0..n-1). Раньше при промахе возвращали 0 — фишки накладывались на слот 0. */
-  function indexOfVal(arr, val) {
-    if (!arr || !arr.length) return -1;
-    var t = Number(val);
-    var i;
-    for (i = 0; i < arr.length; i++) {
-      if (Number(arr[i]) === t) return i;
-    }
-    for (i = 0; i < arr.length; i++) {
-      if (String(arr[i]) === String(val)) return i;
-    }
-    return -1;
   }
 
   function ease(t) {
@@ -260,17 +237,31 @@
   var stepCap = $("stepCap");
   var edgePill = $("edgePill");
   var btnPlay = $("btnPlay");
+  var graphFilter = $("graphFilter");
+  const categories = [
+    ["Puzzles", ["pancake", "top_spin", "hungarian_rings", "rubik_222", "rubik_333", "pyraminx", "mini_pyramorphix"]],
+    ["Rearrangements", ["coxeter", "all_transpositions", "full_reversals", "transposons", "block_interchange", "conjugacy_class", "rand_generators"]],
+    ["Cycles & rotations", ["lrx", "lx", "larx", "prefix_cycles", "down_cycles", "consecutive_k_cycles", "increasing_k_cycles", "01i", "all_cycles"]],
+    ["Matrix groups", ["heisenberg", "sl_fundamental"]]
+  ];
+  const byId = new Map(graphs.map((graph, index) => [graph.id, index]));
+  const groupNodes = [];
+  const catalogOrder = [];
+  let moveButtons = [];
+  let moveDetail;
+  let previewMove = -1;
+  let graphView = false;
+  const neighborhood = GalleryNeighborhood.create($("neighborhood"), applySingleGenerator, previewGenerator);
 
   function syncGraphList() {
-    var items = graphList.querySelectorAll(".graph-item");
-    items.forEach(function (btn, i) {
-      var on = i === gi;
+    graphList.querySelectorAll(".graph-item").forEach(function (btn) {
+      var on = Number(btn.dataset.index) === gi;
       btn.classList.toggle("is-active", on);
       if (on) btn.setAttribute("aria-current", "true");
       else btn.removeAttribute("aria-current");
     });
     var activeBtn = graphList.querySelector(".graph-item.is-active");
-    if (activeBtn && graphList.clientHeight) {
+    if (activeBtn && !activeBtn.parentElement.hidden && graphList.clientHeight) {
       var itemBox = activeBtn.getBoundingClientRect();
       var listBox = graphList.getBoundingClientRect();
       if (itemBox.bottom > listBox.bottom) graphList.scrollTop += itemBox.bottom - listBox.bottom;
@@ -279,30 +270,99 @@
     graphPicker.value = activeGraph().id;
   }
 
-  graphs.forEach(function (g, i) {
-    var li = document.createElement("li");
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "graph-item";
-    btn.setAttribute("data-index", String(i));
-    btn.textContent = g.title;
-    btn.addEventListener("click", function () { selectGraph(i); });
-    li.appendChild(btn);
-    graphList.appendChild(li);
-  });
+  const assigned = new Set(categories.flatMap(([, ids]) => ids));
+  const other = graphs.filter(graph => !assigned.has(graph.id));
+  if (other.length) categories.push(["Other graphs", other.map(graph => graph.id)]);
+  graphPicker.replaceChildren();
+  for (const [category, ids] of categories) {
+    const group = document.createElement("li");
+    group.className = "graph-group";
+    const title = document.createElement("span");
+    title.className = "graph-group-title";
+    title.textContent = category;
+    const list = document.createElement("ul");
+    const options = document.createElement("optgroup");
+    options.label = category;
+    const entries = [];
+    for (const id of ids) {
+      const index = byId.get(id);
+      if (index === undefined) continue;
+      const graph = graphs[index];
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "graph-item";
+      button.dataset.index = String(index);
+      button.dataset.graphId = id;
+      button.textContent = graph.title;
+      button.addEventListener("click", () => selectGraph(index));
+      item.append(button);
+      list.append(item);
+      options.append(new Option(graph.title, id));
+      catalogOrder.push(index);
+      entries.push({item, search: [graph.title, graph.id, category, graph.blurb].join(" ").toLowerCase()});
+    }
+    group.append(title, list);
+    graphList.append(group);
+    graphPicker.append(options);
+    groupNodes.push({group, entries});
+  }
 
-  graphPicker.replaceChildren(...graphs.map(function (g) { return new Option(g.title, g.id); }));
+  graphFilter.addEventListener("input", () => {
+    const tokens = graphFilter.value.toLowerCase().trim().split(/\s+/);
+    let total = 0;
+    for (const {group, entries} of groupNodes) {
+      let matches = 0;
+      for (const {item, search} of entries) {
+        item.hidden = !tokens.every(token => search.includes(token));
+        if (!item.hidden) matches++;
+      }
+      group.hidden = matches === 0;
+      total += matches;
+    }
+    $("catalogCount").textContent = total + (total === 1 ? " graph" : " graphs");
+    $("graphEmpty").hidden = total !== 0;
+  });
   graphPicker.addEventListener("change", function () {
-    selectGraph(graphs.findIndex(function (g) { return g.id === graphPicker.value; }));
+    selectGraph(byId.get(graphPicker.value));
   });
   function selectGraph(index) {
-    if (index < 0 || index >= graphs.length) return;
+    if (!graphs[index] || index === gi) return;
     gi = index;
     var url = new URL(location.href);
     url.searchParams.set("graph", graphs[gi].id);
     try { history.replaceState(history.state, "", url); } catch (_) {}
     showGraph();
   }
+
+  function selectAdjacent(offset) {
+    const catalog = graphFilter.value.trim() && graphFilter.offsetWidth
+      ? catalogOrder.filter(index => !graphList.querySelector(`[data-index="${index}"]`).parentElement.hidden)
+      : catalogOrder;
+    if (!catalog.length) return;
+    const current = catalog.indexOf(gi);
+    const next = current < 0 ? (offset > 0 ? 0 : catalog.length - 1) : (current + offset + catalog.length) % catalog.length;
+    selectGraph(catalog[next]);
+  }
+
+  function setView(showGraphView, writeUrl = true) {
+    graphView = showGraphView;
+    $("viewPosition").setAttribute("aria-pressed", String(!graphView));
+    $("viewGraph").setAttribute("aria-pressed", String(graphView));
+    $("p5host").hidden = graphView;
+    $("neighborhood").hidden = !graphView;
+    previewGenerator(-1);
+    if (graphView) neighborhood.update(activeGraph(), currentState());
+    else requestAnimationFrame(resizeViz);
+    if (writeUrl) {
+      const url = new URL(location.href);
+      if (graphView) url.searchParams.set("view", "graph");
+      else url.searchParams.delete("view");
+      try { history.replaceState(history.state, "", url); } catch (_) {}
+    }
+  }
+  $("viewPosition").addEventListener("click", () => setView(false));
+  $("viewGraph").addEventListener("click", () => setView(true));
 
   function beginPlaybackLoop() {
     if (playTimer) clearInterval(playTimer);
@@ -322,16 +382,14 @@
 
 
   function applySingleGenerator(genIdx) {
-    cancelSearch();
     var g = activeGraph();
-    if (!g || !g.generator_permutations || !window.CayleyClient) return;
-    var perm = g.generator_permutations[genIdx];
-    if (!perm) return;
+    if (!g || genIdx < 0 || genIdx >= ExhibitMoves.available(g)) return;
+    cancelSearch();
     var base = currentState();
     if (!base.length) return;
     stopSweep();
     generatorDemoSteps = null;
-    var next = CayleyClient.applyPerm(base, perm);
+    var next = ExhibitMoves.apply(g, base, genIdx);
     var nm = (g.generator_names || [])[genIdx] || "g" + genIdx;
     generatorDemoSteps = [{ state: base, edge: null }, { state: next, edge: nm }];
     rememberReturn(g, generatorDemoSteps);
@@ -342,61 +400,85 @@
     syncStepUi();
   }
 
+  function previewGenerator(id) {
+    previewMove = id;
+    neighborhood.highlight(id);
+    repaintDiagram();
+    moveButtons.forEach((button, index) => button.classList.toggle("is-current", index === id));
+    const graph = activeGraph();
+    const state = currentState();
+    if (!moveDetail || !graph) return;
+    if (id < 0 || !state.length) {
+      moveDetail.textContent = graph.visual?.search || "";
+      return;
+    }
+    const next = ExhibitMoves.apply(graph, state, id);
+    moveDetail.textContent = ExhibitMoves.describe(graph, id, state, next);
+  }
+
   function renderRail() {
     var g = activeGraph();
-    rail.innerHTML = "";
+    rail.replaceChildren();
     if (!g) return;
-
-    var p1 = document.createElement("div");
-    p1.className = "panel";
-    var available = g.generator_permutations && g.generator_permutations.length;
-    p1.innerHTML = available ? "<h3>Try a generator</h3>" : "<h3>Generators in this example</h3>";
+    const count = ExhibitMoves.available(g);
+    moveButtons = [];
+    const heading = document.createElement("h3");
+    const movesCount = document.createElement("small");
+    movesCount.textContent = " · " + count;
+    heading.append("Legal moves", movesCount);
+    rail.append(heading);
     var ol = document.createElement("ol");
-    ol.className = "gens-ol gens-ol--compact";
-    (g.generator_names || []).forEach(function (name, idx) {
+    ol.className = "gens-ol";
+    ol.setAttribute("aria-label", "Legal moves");
+    g.generator_names.slice(0, count).forEach(function (name, idx) {
       var li = document.createElement("li");
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "gen-hit-btn";
       btn.textContent = name;
-      if (available) btn.addEventListener("click", function () { applySingleGenerator(idx); });
-      btn.disabled = !(available && g.generator_permutations[idx]);
-      li.appendChild(btn);
-      ol.appendChild(li);
+      btn.dataset.generator = String(idx);
+      btn.addEventListener("click", () => applySingleGenerator(idx));
+      btn.addEventListener("pointerenter", () => previewGenerator(idx));
+      btn.addEventListener("focus", () => previewGenerator(idx));
+      btn.addEventListener("blur", () => previewGenerator(-1));
+      btn.addEventListener("pointerleave", () => previewGenerator(-1));
+      li.append(btn);
+      ol.append(li);
+      moveButtons.push(btn);
     });
-    p1.appendChild(ol);
-    rail.appendChild(p1);
-
-    var p4 = document.createElement("details");
-    p4.className = "panel";
-    p4.innerHTML = "<summary>Open in Python</summary>";
-    var pr = document.createElement("div");
-    pr.className = "prepare";
-    pr.textContent = g.prepare_line || "";
-    p4.appendChild(pr);
-    var pl = document.createElement("div");
-    pl.className = "prepare-links";
-    var a1 = document.createElement("a");
-    a1.href = "https://github.com/cayleypy/cayleypy";
-    a1.target = "_blank";
-    a1.rel = "noopener";
-    a1.textContent = "GitHub";
-    var a2 = document.createElement("a");
-    a2.href = "https://cayleypy.github.io/cayleypy-docs/";
-    a2.target = "_blank";
-    a2.rel = "noopener";
-    a2.textContent = "Documentation";
-    pl.appendChild(a1);
-    pl.appendChild(a2);
-    p4.appendChild(pl);
-    rail.appendChild(p4);
+    if (count > 20) {
+      const filter = document.createElement("input");
+      filter.className = "move-filter";
+      filter.type = "search";
+      filter.placeholder = "Filter moves";
+      filter.setAttribute("aria-label", "Filter moves");
+      const empty = document.createElement("p");
+      empty.className = "move-detail";
+      empty.textContent = "No matching moves.";
+      empty.hidden = true;
+      filter.addEventListener("input", () => {
+        let matches = 0;
+        const query = filter.value.trim().toLowerCase();
+        for (const button of moveButtons) {
+          button.parentElement.hidden = !button.textContent.toLowerCase().includes(query);
+          if (!button.parentElement.hidden) matches++;
+        }
+        empty.hidden = matches !== 0;
+      });
+      rail.append(filter, empty);
+    }
+    moveDetail = document.createElement("p");
+    moveDetail.className = "move-detail";
+    rail.append(ol, moveDetail);
+    $("prepareCode").textContent = g.prepare_line || "";
+    previewGenerator(-1);
   }
 
   // These models have a physical embedding for every catalog sticker and generator.
   function graphNeedsPuzzle3d(g) {
     if (!g) return false;
     var id = g.id || "";
-    return id === "rubik_222" || id === "rubik_333" || id === "pyraminx";
+    return id === "rubik_222" || id === "rubik_333" || id === "pyraminx" || id === "mini_pyramorphix";
   }
 
   function syncToolbar() {
@@ -440,16 +522,12 @@
 
     var btnD = $("btnGensDemo");
     if (btnD) {
-      btnD.disabled = !(g && g.generator_permutations && g.generator_permutations.length);
+      btnD.disabled = !ExhibitMoves.available(g);
     }
 
     var rwLab = $("rwRowLabel");
     var rwBtn = $("btnRandomWalk");
-    var rwOk =
-      g &&
-      g.generator_permutations &&
-      g.generator_permutations.length &&
-      (g.client_engine === "browser" || g.kind === "vector");
+    var rwOk = ExhibitMoves.available(g) > 0;
 
     if (rwLab) rwLab.hidden = !rwOk;
     if (rwBtn) rwBtn.disabled = !rwOk;
@@ -491,7 +569,18 @@
     var e = row && row.edge;
     edgePill.textContent = stepIdx === 0 ? "Start" : "Move " + (e || "—");
     var current = activeGraph();
-    if (row && current) $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + flattenStateVec(row.state).join(", "));
+    if (row && current) {
+      const position = flattenStateVec(row.state);
+      const goal = flattenStateVec(current.central_state);
+      $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + position.join(", "));
+      const status = $("positionStatus");
+      const atGoal = stateKeyLocal(position) === stateKeyLocal(goal);
+      status.classList.toggle("is-goal", atGoal);
+      status.hidden = !atGoal && current.kind !== "permutation";
+      status.textContent = atGoal ? "At goal" : "Order " + position.map(token => token + 1).join(" ");
+      if (graphView) neighborhood.update(current, position);
+      previewGenerator(previewMove);
+    }
     window.Puzzle3d?.refresh();
   }
 
@@ -512,14 +601,15 @@
 
     $("currentGraphTitle").textContent = g.title;
     analogyBox.textContent = g.visual && g.visual.hook || g.blurb || "";
+    const fact = $("graphFact");
+    fact.textContent = g.blurb || "";
+    fact.hidden = !g.blurb || fact.textContent === analogyBox.textContent;
     renderRail();
     syncStepUi();
     syncToolbar();
     restartVisualization();
 
-    if (g && (g.client_engine || (g.kind === "vector" && g.generator_permutations))) {
-      savePersistedWalk(g);
-    }
+    savePersistedWalk(g);
   }
 
   function flattenStateVec(v) {
@@ -542,7 +632,7 @@
     return flattenStateVec(currentSteps()[stepIdx]?.state ?? g.start_state);
   }
 
-  function getRubikTweenState() {
+  function getPositionFrame() {
     if (animStartMs > 0) {
       animT = Math.min(1, (Date.now() - animStartMs) / ANIM_MS);
       if (animT >= 1) {
@@ -650,12 +740,8 @@
   });
 
 
-  $("btnPrev").addEventListener("click", function () {
-    selectGraph((gi - 1 + graphs.length) % graphs.length);
-  });
-  $("btnNext").addEventListener("click", function () {
-    selectGraph((gi + 1) % graphs.length);
-  });
+  $("btnPrev").addEventListener("click", () => selectAdjacent(-1));
+  $("btnNext").addEventListener("click", () => selectAdjacent(1));
 
   stepSlider.addEventListener("input", function () {
     cancelSearch();
@@ -680,17 +766,16 @@
   function runGeneratorSweep() {
     cancelSearch();
     var g = activeGraph();
-    if (!g || !g.generator_permutations || !window.CayleyClient) return;
+    if (!g || !ExhibitMoves.available(g)) return;
     stopPlayback();
     stopSweep();
     var st = currentState();
     if (!st || !st.length) return;
     st = st.slice();
     var steps = [{ state: st.slice(), edge: null }];
-    var perms = g.generator_permutations;
     var names = g.generator_names || [];
-    for (var i = 0; i < perms.length; i++) {
-      st = CayleyClient.applyPerm(st, perms[i]);
+    for (var i = 0; i < ExhibitMoves.available(g); i++) {
+      st = ExhibitMoves.apply(g, st, i);
       steps.push({ state: st.slice(), edge: names[i] || "g" + i });
     }
     rememberReturn(g, steps);
@@ -716,15 +801,9 @@
     graph.start_state = state;
     graph.steps = path || [{state, edge: null}];
     graph.variants = [{steps: graph.steps}];
+    graph.path_gen_ids = path ? path.slice(1).map(step => graph.generator_names.indexOf(step.edge)) : null;
+    graph.path_string = path ? path.slice(1).map(step => step.edge).join(".") : null;
     graph._play_solution_cache = null;
-  }
-
-  function finishFinalizeRandomWalkUi(g) {
-    syncStepUi();
-    renderRail();
-    syncToolbar();
-    requestAnimationFrame(resizeViz);
-    savePersistedWalk(g);
   }
 
   function finalizeRandomWalk(g) {
@@ -737,13 +816,14 @@
     resetAnim();
     stopPlayback();
     setStart(g, finalState, knownSolution(g, finalState));
-    finishFinalizeRandomWalkUi(g);
+    syncStepUi();
+    savePersistedWalk(g);
   }
 
   function runRandomWalk() {
     cancelSearch();
     var g = activeGraph();
-    if (!g || !window.CayleyClient || !g.generator_permutations || !g.generator_permutations.length) return;
+    if (!g || !ExhibitMoves.available(g)) return;
     var rw = $("rwLen");
     var rwLen = rw ? Number(rw.value) : 14;
     var seed = ((g.shuffle_seed || 0) * 1009 + Date.now() + stepIdx * 31) >>> 0;
@@ -751,10 +831,10 @@
     if (!fromState.length) return;
     var trace = CayleyClient.randomWalkTrace(
       fromState,
-      g.generator_permutations,
-      g.generator_names || [],
+      g.generator_names,
       seed,
-      rwLen
+      rwLen,
+      (state, index) => ExhibitMoves.apply(g, state, index)
     );
     rememberReturn(g, trace);
     stopPlayback();
@@ -837,7 +917,7 @@
     if (!center.length) return;
 
     generatorDemoSteps = [{ state: center.slice(), edge: null }];
-    if (g.generator_permutations?.length) {
+    if (ExhibitMoves.available(g)) {
       setStart(g, center, generatorDemoSteps);
       g._known_return = null;
     }
@@ -847,463 +927,14 @@
     animStartMs = 0;
 
     syncStepUi();
-    renderRail();
-    syncToolbar();
     savePersistedWalk(g);
   }
 
   var btnResetState = $("btnResetState");
   if (btnResetState) btnResetState.addEventListener("click", resetGraphState);
 
-  /* --- p5 drawing --- */
-  /** Интерполяция угла по кратчайшей дуге (без скачка через 2π). */
-  function lerpAngleShortest(a0, a1, t) {
-    var d = a1 - a0;
-    d -= Math.PI * 2 * Math.floor((d + Math.PI) / (Math.PI * 2));
-    return a0 + d * t;
-  }
-
-  function drawHungarianRingsTheme(p, s0, s1, t, edgeLabel, g) {
-    var hr = g.hr_layout;
-    var layout = CayleyClient.layoutHungarianRings(
-      hr.left_size, hr.left_index, hr.right_size, hr.right_index, hr.full_size, p.width, p.height
-    );
-    var active = /^[LR]$|^-[LR]$/.test(edgeLabel) ? edgeLabel.slice(-1) : null;
-    var activeRing = layout.rings[active];
-    var accent = document.documentElement.dataset.theme === "dark" ? "#ff936e" : "#bc4226";
-    var beadRadius = Math.min(18, Math.max(10, Math.min(p.width, p.height) * 0.052));
-
-    for (var name of ["L", "R"]) {
-      var ring = layout.rings[name];
-      p.noFill();
-      p.stroke(name === active ? accent : diagramInk);
-      p.strokeWeight(name === active ? 3 : 2);
-      p.circle(ring.x, ring.y, ring.radius * 2);
-      p.noStroke();
-      p.fill(name === active ? accent : diagramInk);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(13);
-      var side = name === "L" ? -1 : 1;
-      var other = name === "L" ? layout.rings.R : layout.rings.L;
-      var labelX = (ring.x + side * ring.radius + other.x + side * other.radius) / 2;
-      p.text(name, labelX, ring.y);
-    }
-
-    s0 = flattenStateVec(s0);
-    s1 = flattenStateVec(s1);
-    for (var slot = 0; slot < s1.length; slot++) {
-      var bead = s1[slot];
-      var point = layout.positions[slot];
-      var x = point.x, y = point.y;
-      var prior = s0.indexOf(bead);
-      if (activeRing && t < 1 && prior >= 0 && prior !== slot) {
-        var start = layout.positions[prior];
-        var angle = Math.atan2(start.y - activeRing.y, start.x - activeRing.x);
-        // applyPerm gathers the next slot, so a forward generator moves the bead back one slot.
-        var direction = edgeLabel[0] === "-" ? 1 : -1;
-        angle += direction * t * 2 * Math.PI / activeRing.slots.length;
-        x = activeRing.x + activeRing.radius * Math.cos(angle);
-        y = activeRing.y + activeRing.radius * Math.sin(angle);
-      }
-      p.fill(p.color(PAL[bead % PAL.length]));
-      p.stroke(45, 40, 52);
-      p.strokeWeight(1.6);
-      p.circle(x, y, beadRadius * 2);
-      p.noStroke();
-      p.fill(25);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(15, beadRadius));
-      p.text(String(bead + 1), x, y);
-    }
-  }
-
-  function moveArc(from, to, progress, height) {
-    return Math.sign(from - to) * Math.sin(Math.PI * progress) * height;
-  }
-
-  function drawLrxBand(p, s0, s1, t, edgeLabel) {
-    var n = s0.length;
-    if (n < 2) return;
-    var pad = 24;
-    var cw = (p.width - 2 * pad) / (n - 1);
-    var diameter = Math.min(34, cw * 0.82);
-    var y0 = p.height * 0.5;
-    var rotation = ((edgeLabel === "L" || edgeLabel === "R") && n > 2) ||
-      (edgeLabel === "g1" && n > 3);
-    p.stroke(diagramInk);
-    p.strokeWeight(2);
-    p.line(pad - 8, y0, p.width - pad + 8, y0);
-    p.noStroke();
-    for (var slot = 0; slot < n; slot++) {
-      var sx = pad + slot * cw;
-      p.fill(diagramInk);
-      p.textSize(9);
-      p.textAlign(p.CENTER, p.TOP);
-      p.text(String(slot), sx, y0 + diameter / 2 + 7);
-    }
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.CENTER, p.TOP);
-    p.text("Positions 0–" + (n - 1), p.width / 2, 8);
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      if (i0 < 0 || i1 < 0) continue;
-      var x = pad + p.lerp(i0, i1, t) * cw;
-      var y = y0;
-      if (!rotation || Math.abs(i1 - i0) > 1) {
-        y += moveArc(i0, i1, t, diameter + 5);
-      }
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.stroke(14, 18, 28);
-      p.strokeWeight(1.5);
-      p.circle(x, y, diameter);
-      p.noStroke();
-      p.fill(25);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(14, diameter * 0.56));
-      p.text(String(v + 1), x, y);
-    }
-    p.fill(diagramInk);
-    p.textSize(11);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 8);
-  }
-
-  function drawBlocksTheme(p, s0, s1, t, edgeLabel) {
-    var n = s0.length;
-    var pad = 20;
-    var gap = 6;
-    var bw = (p.width - 2 * pad - gap * (n - 1)) / Math.max(n, 1);
-    var bh = Math.min(44, p.height * 0.26);
-    var baseY = (p.height - bh) / 2;
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.CENTER, p.TOP);
-    p.text("Exchange two blocks", p.width / 2, 8);
-    p.rectMode(p.CORNER);
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      var x0 = pad + i0 * (bw + gap);
-      var x1 = pad + i1 * (bw + gap);
-      var x = x0 + (x1 - x0) * t;
-      var y = baseY + moveArc(i0, i1, t, bh + 5);
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.stroke(45);
-      p.strokeWeight(2);
-      p.rect(x, y, bw, bh, 10);
-      p.noStroke();
-      p.fill(16);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(16, bw * 0.65));
-      p.text(String(v + 1), x + bw / 2, y + bh / 2);
-    }
-    p.fill(diagramInk);
-    p.textSize(11);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 8);
-  }
-
-  function drawDnaTheme(p, s0, s1, t, edgeLabel) {
-    var n = s0.length;
-    var pad = 24;
-    var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
-    var diameter = Math.min(30, cw * 0.86);
-    var yA = p.height * 0.36;
-    var yB = p.height * 0.64;
-    var helix = 14;
-    p.stroke(diagramInk);
-    p.strokeWeight(1);
-    for (var ii = 0; ii < n - 1; ii++) {
-      var xa = pad + ii * cw;
-      p.line(xa, yA + Math.sin(ii * 0.9) * helix, xa + cw, yA + Math.sin((ii + 1) * 0.9) * helix);
-      p.line(xa, yB - Math.sin(ii * 0.9) * helix, xa + cw, yB - Math.sin((ii + 1) * 0.9) * helix);
-    }
-    p.noStroke();
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.CENTER, p.TOP);
-    p.text("Contiguous blocks change places", p.width / 2, 8);
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      var xf = i0 + (i1 - i0) * t;
-      var x = pad + xf * cw;
-      var row = v % 2;
-      var yBase = row === 0 ? yA : yB;
-      var ph = Math.sin(xf * 0.9) * helix * (row === 0 ? 1 : -1);
-      var y = yBase + ph + moveArc(i0, i1, t, diameter * 0.7);
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.circle(x, y, diameter);
-      p.fill(20);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(13, diameter * 0.55));
-      p.text(String(v + 1), x, y);
-    }
-    p.fill(diagramInk);
-    p.textSize(11);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 8);
-  }
-
-  function drawPermTheme(p, theme, s0, s1, t, edgeLabel) {
-    s0 = flattenStateVec(s0);
-    s1 = flattenStateVec(s1);
-    var ag = activeGraph();
-    if (ag && ag.id === "hungarian_rings" && ag.hr_layout) {
-      drawHungarianRingsTheme(p, s0, s1, t, edgeLabel, ag);
-      return;
-    }
-    if (theme === "pancake") {
-      drawPancakeStack(p, s0, s1, t, false, edgeLabel, ag);
-      return;
-    }
-    if (theme === "tiles_adjacent") {
-      drawCoxeterAdjacentLane(p, s0, s1, t, edgeLabel);
-      return;
-    }
-    if (theme === "lrx_band") {
-      drawLrxBand(p, s0, s1, t, edgeLabel);
-      return;
-    }
-    if (theme === "blocks") {
-      drawBlocksTheme(p, s0, s1, t, edgeLabel);
-      return;
-    }
-    if (theme === "dna") {
-      drawDnaTheme(p, s0, s1, t, edgeLabel);
-      return;
-    }
-    if (theme === "ring" || theme === "orbit" || theme === "two_rings") {
-      drawRing(p, s0, s1, t, theme, ag, edgeLabel);
-      return;
-    }
-    if (theme === "deck") {
-      drawDeckFan(p, s0, s1, t, edgeLabel);
-      return;
-    }
-    if (theme === "dice") {
-      drawTokensLerp(p, s0, s1, t, edgeLabel, "Fixed generators for this seed");
-      return;
-    }
-    drawTokensLerp(p, s0, s1, t, edgeLabel, null);
-  }
-
-  /** Веер «карт» для классов сопряжения — дуга внизу. */
-  function drawDeckFan(p, s0, s1, t, edgeLabel) {
-    var n = s0.length;
-    var cx = p.width * 0.5;
-    var cy = p.height * 0.72;
-    var R = Math.min(p.width, p.height) * 0.39;
-    var aMin = -Math.PI * 0.82;
-    var aMax = -Math.PI * 0.18;
-    var span = Math.max(n - 1, 1);
-    var w = Math.min(26, R * (aMax - aMin) / span * 0.8);
-    var h = Math.min(36, w * 1.45);
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.CENTER, p.TOP);
-    p.text("Permutations with matching cycle structure", p.width / 2, 8);
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      var ang0 = aMin + ((aMax - aMin) * i0) / span;
-      var ang1 = aMin + ((aMax - aMin) * i1) / span;
-      var ang = lerpAngleShortest(ang0, ang1, t);
-      var r = R + moveArc(i0, i1, t, h * 0.68);
-      var x = cx + r * Math.cos(ang);
-      var y = cy + r * Math.sin(ang);
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.stroke(35);
-      p.strokeWeight(1);
-      p.rectMode(p.CENTER);
-      p.push();
-      p.translate(x, y);
-      p.rotate(ang + Math.PI / 2);
-      p.rect(0, 0, w, h, 4);
-      p.pop();
-      p.noStroke();
-      p.fill(20);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(12, w * 0.58));
-      p.text(String(v + 1), x, y);
-    }
-    p.fill(diagramInk);
-    p.textSize(11);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 8);
-  }
-
-  function drawTokensLerp(p, s0, s1, t, edgeLabel, caption) {
-    var n = s0.length;
-    var pad = 24;
-    var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
-    var diameter = Math.min(34, cw * 0.82);
-    if (caption) {
-      p.fill(diagramInk);
-      p.textSize(10);
-      p.textAlign(p.CENTER, p.TOP);
-      p.text(caption, p.width / 2, 8);
-    }
-    p.noStroke();
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      var x = p.lerp(pad + i0 * cw, pad + i1 * cw, t);
-      var y = p.height / 2 + moveArc(i0, i1, t, diameter + 4);
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.circle(x, y, diameter);
-      p.fill(20);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(14, diameter * 0.56));
-      p.text(String(v + 1), x, y);
-    }
-    p.fill(diagramInk);
-    p.textSize(11);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 8);
-  }
-
-  /** Coxeter: только соседние транспозиции — плитки в ряд, обмен с «дугой». */
-  function drawCoxeterAdjacentLane(p, s0, s1, t, edgeLabel) {
-    var n = s0.length;
-    var pad = 28;
-    var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
-    var y0 = p.height * 0.5;
-    var w = Math.min(cw * 0.72, 40);
-    p.stroke(diagramInk);
-    p.strokeWeight(2);
-    p.line(pad - 6, y0 + 22, p.width - pad + 6, y0 + 22);
-    p.noStroke();
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.CENTER, p.TOP);
-    p.text("Swap adjacent positions", p.width / 2, 8);
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      var x0 = pad + i0 * cw;
-      var x1 = pad + i1 * cw;
-      var x = x0 + (x1 - x0) * t;
-      var y = y0 + moveArc(i0, i1, t, w + 4);
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.stroke(45);
-      p.strokeWeight(1.5);
-      p.rectMode(p.CENTER);
-      p.rect(x, y, w, w * 1.05, 8);
-      p.noStroke();
-      p.fill(18);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(14, w * 0.58));
-      p.text(String(v + 1), x, y);
-    }
-    p.fill(diagramInk);
-    p.textSize(11);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 8);
-  }
-
-  function drawPancakeStack(p, s0, s1, t, squareTiles, edgeLabel, graphRec) {
-    s0 = flattenStateVec(s0);
-    s1 = flattenStateVec(s1);
-    graphRec = graphRec || activeGraph() || {};
-    var graphId = graphRec.id || "";
-    var n = s0.length;
-    var ph = Math.min(42, (p.height - 65) / Math.max(n, 1));
-    var maxW = Math.min(p.width * 0.68, 380);
-    var cx = p.width / 2;
-    var baseY = (p.height + ph * n) / 2;
-    p.stroke(diagramInk);
-    p.strokeWeight(2);
-    p.line(cx - maxW * 0.48, baseY + 6, cx + maxW * 0.48, baseY + 6);
-    p.noStroke();
-    var layers = [];
-    var v;
-    for (v = 0; v < n; v++) {
-      var pos0 = indexOfVal(s0, v);
-      var pos1 = indexOfVal(s1, v);
-      if (pos0 < 0 || pos1 < 0) continue;
-      var pos = p.lerp(pos0, pos1, t);
-      var y = baseY - (pos + 0.5) * ph;
-      var w = p.map(v + 1, 1, n, maxW * 0.26, maxW);
-      layers.push({ v: v, y: y, w: w });
-    }
-    layers.sort(function (a, b) {
-      return b.y - a.y;
-    });
-    for (v = 0; v < layers.length; v++) {
-      var L = layers[v];
-      p.push();
-      p.translate(cx, L.y);
-      p.fill(p.color(PAL[L.v % PAL.length]));
-      p.stroke(48);
-      p.strokeWeight(2);
-      p.rectMode(p.CENTER);
-      if (squareTiles) p.rect(0, 0, L.w, ph - 3, 8);
-      else p.rect(0, 0, L.w, ph - 5, 12);
-      p.noStroke();
-      p.fill(18);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(n > 12 ? 12 : 15);
-      p.text(String(L.v + 1), 0, 0);
-      p.pop();
-    }
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.CENTER, p.TOP);
-    p.text(edgeLabel ? String(edgeLabel) : "", p.width / 2, baseY + 14);
-  }
-
-  function drawRing(p, s0, s1, t, theme, graphRec, edgeLabel) {
-    var n = s0.length;
-    var cx = p.width / 2;
-    var cy = p.height / 2 + 6;
-    var R = Math.min(p.width, p.height) * 0.32;
-    var oval = graphRec && graphRec.id === "top_spin";
-    var rx = oval ? R * 1.08 : R;
-    var ry = oval ? R * 0.72 : R;
-    var diameter = Math.min(30, 1.55 * Math.min(rx, ry) * Math.sin(Math.PI / n));
-    var lift = Math.max(0, Math.min(diameter * 0.65, p.height - cy - ry - diameter / 2 - 5,
-      p.width / 2 - rx - diameter / 2 - 5));
-    var rotation = edgeLabel === "L" || edgeLabel === "R";
-    p.stroke(diagramInk);
-    p.noFill();
-    p.strokeWeight(2);
-    if (oval) {
-      p.ellipse(cx, cy, rx * 2, ry * 2);
-      var spinEnd = -p.HALF_PI + (Math.min(4, n) - 1) / n * p.TWO_PI;
-      p.strokeWeight(4);
-      p.arc(cx, cy, 2 * (rx + 5), 2 * (ry + 5), -p.HALF_PI, spinEnd);
-    } else {
-      p.circle(cx, cy, R * 2);
-      if (theme === "orbit") {
-        p.stroke(94, 234, 212, 35);
-        p.strokeWeight(1);
-        p.noFill();
-        p.circle(cx, cy, R * 2 + 14);
-      }
-    }
-    if (theme === "two_rings") p.circle(cx - R * 0.55, cy, R * 1.45);
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      if (i0 < 0 || i1 < 0) continue;
-      var a0 = -p.HALF_PI + (i0 / n) * p.TWO_PI;
-      var a1 = -p.HALF_PI + (i1 / n) * p.TWO_PI;
-      var a = lerpAngleShortest(a0, a1, t);
-      var ox = theme === "two_rings" && v >= n / 2 ? R * 0.35 : 0;
-      var arc = rotation && n > 2 ? 0 : moveArc(i0, i1, t, lift);
-      var x = cx + ox + (rx + arc) * Math.cos(a);
-      var y = cy + (ry + arc) * Math.sin(a);
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.noStroke();
-      p.circle(x, y, diameter);
-      p.fill(15);
-      p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(Math.min(13, diameter * 0.55));
-      p.text(String(v + 1), x, y);
-    }
+  function drawPermTheme(p, theme, before, current, progress, edge, preview) {
+    window.CayleyPermutationDiagrams.draw(p, activeGraph(), before, current, progress, edge, preview);
   }
 
   function coerceMatrixRows(mat) {
@@ -1342,13 +973,14 @@
     }
   }
 
-  function drawMatrixTheme(p, mat0, mat1, edge) {
+  function drawMatrixTheme(p, mat0, mat1, edge, preview) {
     var f0 = coerceMatrixRows(mat0);
     var f1 = coerceMatrixRows(mat1);
     var rows = f0.length;
     var cols = f0[0].length;
     var gap = 46;
-    var cell = Math.min((p.width - gap - 24) / (2 * cols), (p.height - 60) / rows, 44);
+    var cell = Math.min((p.width - (edge ? gap + 24 : 28)) / ((edge ? 2 : 1) * cols),
+      (p.height - 69) / rows, edge ? 51 : 61);
     var panelWidth = cols * cell;
     var y = (p.height - rows * cell) / 2 + 8;
     var left = (p.width - panelWidth) / 2;
@@ -1364,8 +996,8 @@
     p.textAlign(p.CENTER, p.CENTER);
     p.textSize(12);
     if (edge) {
-      p.text("Before", left + panelWidth / 2, y - 15);
-      p.text("After", right + panelWidth / 2, y - 15);
+      p.text(preview ? "Current" : "Before", left + panelWidth / 2, y - 15);
+      p.text(preview ? "Next" : "After", right + panelWidth / 2, y - 15);
       p.textSize(20);
       p.text("→", p.width / 2, y + rows * cell / 2);
     } else {
@@ -1386,16 +1018,21 @@
 
   var p5Ref = null;
 
+  function repaintDiagram() {
+    if (p5Ref && !graphView) p5Ref.loop();
+  }
+
   function resizeP5Canvas() {
     var host = $("p5host");
-    if (!p5Ref || !host) return;
+    if (!p5Ref || !host || host.hidden) return;
     var d = canvasDims(host);
-    p5Ref.resizeCanvas(d.w, d.h);
+    if (p5Ref.width !== d.w || p5Ref.height !== d.h) p5Ref.resizeCanvas(d.w, d.h);
+    repaintDiagram();
   }
 
   function resizeViz() {
     var host = $("p5host");
-    if (!host) return;
+    if (!host || host.hidden) return;
     if (window.Puzzle3d && Puzzle3d.isActive && Puzzle3d.isActive()) {
       Puzzle3d.resize(host);
     } else {
@@ -1441,7 +1078,7 @@
     }
     if (g && graphNeedsPuzzle3d(g) && window.Puzzle3d) {
       try {
-        Puzzle3d.mount(host, {graphId: g.id, getState: getRubikTweenState});
+        Puzzle3d.mount(host, {graphId: g.id, getState: getPositionFrame});
         requestAnimationFrame(resizeViz);
         return;
       } catch (error) {
@@ -1463,43 +1100,39 @@
       };
       p.draw = function () {
         var g2 = activeGraph();
-        var steps = currentSteps();
-        if (!g2 || !steps.length) {
+        if (host.hidden) {
+          p.noLoop();
+          return;
+        }
+        const {s0, s1, t, edge} = getPositionFrame();
+        if (!g2 || !s1.length) {
           p.clear();
           p.fill(diagramInk);
           p.noStroke();
           p.textAlign(p.CENTER, p.CENTER);
           p.text("No steps to display", p.width / 2, p.height / 2);
+          p.noLoop();
           return;
         }
-        if (animStartMs > 0) {
-          animT = Math.min(1, (Date.now() - animStartMs) / ANIM_MS);
-          if (animT >= 1) {
-            animT = 1;
-            animStartMs = 0;
-          }
-        }
-        var theme = (g2.visual && g2.visual.theme) || "bars";
-        var k = g2.kind || "permutation";
+        const preview = t >= 1 && previewMove >= 0 ? {
+          edge: g2.generator_names[previewMove],
+          target: ExhibitMoves.apply(g2, s1, previewMove)
+        } : null;
         p.clear();
-        var tweenT = ease(animT);
-        if (k === "permutation") {
-          var s0 = flattenStateVec(stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state);
-          var s1 = flattenStateVec(steps[stepIdx].state);
-          drawPermTheme(p, theme, s0, s1, tweenT, stepIdx > 0 ? steps[stepIdx].edge : null);
-        } else if (k === "matrix") {
-          var sm0 = stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state;
-          var sm1 = steps[stepIdx].state;
-          drawMatrixTheme(p, sm0, sm1, steps[stepIdx].edge);
+        if (g2.kind === "permutation") {
+          drawPermTheme(p, g2.visual?.theme || "bars", s0, s1, t, edge, preview);
+        } else if (g2.kind === "matrix") {
+          if (preview) drawMatrixTheme(p, s1, preview.target, preview.edge, true);
+          else drawMatrixTheme(p, s0, s1, edge, false);
         } else {
-          var sv0 = flattenStateVec(stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state);
-          var sv1 = flattenStateVec(steps[stepIdx].state);
-          drawStickerPositions(p, sv0, sv1);
+          drawStickerPositions(p, s0, s1);
         }
+        if (animT >= 1) p.noLoop();
       };
     }, host);
     requestAnimationFrame(resizeViz);
   }
 
   showGraph();
+  setView(new URLSearchParams(location.search).get("view") === "graph", false);
 })();

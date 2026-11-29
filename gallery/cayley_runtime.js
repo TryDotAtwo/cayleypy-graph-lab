@@ -117,17 +117,17 @@ window.CayleyClient = (function () {
     };
   }
 
-  function randomWalkTrace(center, generators, names, seed, steps) {
+  function randomWalkTrace(start, names, seed, steps, move) {
     var rng = mulberry32(seed >>> 0);
-    var st = center.slice();
+    var st = start.slice();
     var out = [{ state: st.slice(), edge: null }];
     var t;
     for (t = 0; t < steps; t++) {
-      var gid = (rng() * generators.length) | 0;
-      st = applyPerm(st, generators[gid]);
+      var gid = (rng() * names.length) | 0;
+      st = move(st, gid);
       out.push({
         state: st.slice(),
-        edge: names && names[gid] !== undefined ? names[gid] : "g" + gid,
+        edge: names[gid],
       });
     }
     return out;
@@ -171,7 +171,8 @@ window.CayleyClient = (function () {
         [{state: saved, edge: null}]}];
     }
     var seed = g.shuffle_seed || 0;
-    var scramble = randomWalkTrace(center, generators, names, seed + 17, 5 + (seed % 11));
+    var scramble = randomWalkTrace(center, names, seed + 17, 5 + (seed % 11),
+      (state, id) => applyPerm(state, generators[id]));
     if (center.length < 8 || g.client_engine === "hungarian_rings") {
       return buildFourVariants(scramble.at(-1).state, center, generators, names);
     }
