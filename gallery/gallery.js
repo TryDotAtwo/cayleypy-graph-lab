@@ -352,8 +352,8 @@
     $("p5host").hidden = graphView;
     $("neighborhood").hidden = !graphView;
     previewGenerator(-1);
-    if (graphView) neighborhood.update(activeGraph(), currentState());
-    else requestAnimationFrame(resizeViz);
+    syncStepUi();
+    if (!graphView) requestAnimationFrame(resizeViz);
     if (writeUrl) {
       const url = new URL(location.href);
       if (graphView) url.searchParams.set("view", "graph");
@@ -576,7 +576,7 @@
       const status = $("positionStatus");
       const atGoal = stateKeyLocal(position) === stateKeyLocal(goal);
       status.classList.toggle("is-goal", atGoal);
-      status.hidden = !atGoal && current.kind !== "permutation";
+      status.hidden = graphView || (!atGoal && current.kind !== "permutation");
       status.textContent = atGoal ? "At goal" : "Order " + position.map(token => token + 1).join(" ");
       if (graphView) neighborhood.update(current, position);
       previewGenerator(previewMove);
