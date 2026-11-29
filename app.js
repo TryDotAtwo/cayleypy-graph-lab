@@ -25,10 +25,12 @@
   const anchors = new Map(sections.flatMap(({targets}) => targets.map(target => [target.id, target])));
   const root = document.documentElement;
   const header = document.querySelector(".topbar");
+  // The visible heading starts just below the top of its text box.
+  const headingInset = heading => parseFloat(getComputedStyle(heading).fontSize) * 0.11;
   function measureAnchors() {
     board.style.setProperty("--footer-height", footer.getBoundingClientRect().height + "px");
     // Use the space above the title as part of the gap below the divider.
-    const boardStartSpace = boardTitle.getBoundingClientRect().top - board.getBoundingClientRect().top;
+    const boardStartSpace = boardTitle.getBoundingClientRect().top - board.getBoundingClientRect().top + headingInset(boardTitle);
     boardDivider.style.setProperty("--board-start-space", boardStartSpace + "px");
     const headerHeight = header.getBoundingClientRect().height;
     const pageInset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
@@ -42,9 +44,7 @@
         const endSpace = hero.getBoundingClientRect().bottom - contentBottom;
         hero.style.setProperty("--hero-end-space", endSpace + "px");
       }
-      // The visible heading starts just below the top of its text box.
-      const headingInset = heading ? parseFloat(getComputedStyle(heading).fontSize) * 0.11 : 0;
-      const contentTop = Math.min(start.top, end.top) + headingInset;
+      const contentTop = Math.min(start.top, end.top) + (heading ? headingInset(heading) : 0);
       const contentHeight = contentBottom - contentTop;
       const room = viewportHeight - contentHeight;
       const desiredTop = headerHeight + (room >= 0 ? room / 2 : 14);
