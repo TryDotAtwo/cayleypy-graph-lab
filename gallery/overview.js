@@ -3,6 +3,7 @@ window.GalleryOverview = (() => {
   "use strict";
 
   const TAU = 2 * Math.PI;
+  const ARROW_ROTATION = {ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, -.2], ArrowDown: [0, .2]};
   const stateKey = state => state.join(",");
   const formatCount = new Intl.NumberFormat("en");
 
@@ -127,6 +128,8 @@ window.GalleryOverview = (() => {
     let graph, origin, originKey, generators, model, build, geometry, colors;
     let baseWidth = 0, baseHeight = 0, focusId = 0, goalId = -1, frame = 0;
     let requestedDepth = Infinity;
+    let projection = "2d", spatial, yaw = .45, pitch = -.27, cameraFrame = 0;
+    let drag = null, ignoreClick = false;
 
     function palette() {
       const style = getComputedStyle(host);
@@ -138,46 +141,74 @@ window.GalleryOverview = (() => {
       };
     }
 
-    function paintBase() {
-      if (!model || !geometry) return;
-      colors = palette();
-      const {points, center, boundaries, ratio} = geometry;
-      background.clearRect(0, 0, baseWidth, baseHeight);
+    function paintGuides() {
+      const {center, boundaries, ratio = 1, guides} = geometry;
       background.fillStyle = colors.band;
       background.strokeStyle = colors.ring;
-      for (let i = 1; i < boundaries.length; i++) {
+      background.lineWidth = .8;
+      for (let i = 0; i < boundaries.length; i++) {
+        if (!boundaries[i]) continue;
         const ring = new Path2D();
         const radius = boundaries[i];
         ring.ellipse(center.x, center.y, radius * ratio, radius, 0, 0, TAU);
-        if (i % 2 !== 0) {
+        if (guides ? i === boundaries.length - 1 : i % 2 !== 0) {
           const inner = boundaries[i - 1];
-          if (inner) ring.ellipse(center.x, center.y, inner * ratio, inner, 0, 0, TAU);
+          if (inner && !guides) ring.ellipse(center.x, center.y, inner * ratio, inner, 0, 0, TAU);
           background.fill(ring, "evenodd");
         }
-        background.lineWidth = 0.8;
         background.stroke(ring);
       }
-      const links = new Path2D(), tree = new Path2D(), directions = new Path2D();
+      if (!guides) return;
+      const front = new Path2D(), back = new Path2D();
+      for (const guide of guides) {
+        for (let i = 1; i < guide.length; i++) {
+          segment(guide[i - 1].z + guide[i].z >= 0 ? front : back, guide[i - 1], guide[i]);
+        }
+      }
+      background.globalAlpha = .45;
+      background.stroke(back);
+      background.globalAlpha = 1;
+      background.stroke(front);
+    }
+
+    function paintBase() {
+      if (!model || !geometry) return;
+      colors = palette();
+      const {points, center} = geometry;
+      background.clearRect(0, 0, baseWidth, baseHeight);
+      paintGuides();
+      const opacity = projection === "3d" ? [.28, .6, 1] : [1];
+      const groups = opacity.map(() => ({links: new Path2D(), tree: new Path2D(), arrows: new Path2D(), dots: new Path2D()}));
+      const groupAt = z => groups.length === 1 ? groups[0] : groups[z < -.2 ? 0 : z > .2 ? 2 : 1];
       for (const {source, target, bidirectional} of model.edges) {
         const primary = model.nodes[target].parent === source || model.nodes[source].parent === target;
-        segment(primary ? tree : links, points[source], points[target]);
-        if (points.length <= 90 && !bidirectional) arrow(directions, points[source], points[target], 4);
+        const a = points[source], b = points[target];
+        const group = groupAt((a.z + b.z) / 2);
+        segment(primary ? group.tree : group.links, a, b);
+        if (points.length <= 90 && !bidirectional) arrow(group.arrows, a, b, 4);
       }
-      background.globalAlpha = points.length > 700 ? .24 : points.length > 230 ? .45 : 1;
-      background.lineWidth = points.length > 230 ? .65 : 1;
-      background.strokeStyle = colors.edge;
-      background.stroke(links);
-      background.fillStyle = colors.edge;
-      background.fill(directions);
-      background.globalAlpha = points.length > 700 ? .55 : points.length > 230 ? .68 : 1;
-      background.strokeStyle = colors.tree;
-      background.stroke(tree);
-      background.globalAlpha = 1;
-      const dots = new Path2D();
       const radius = points.length > 750 ? 1.45 : points.length > 230 ? 2 : points.length > 70 ? 2.6 : 3.7;
-      for (let i = 1; i < points.length; i++) if (i !== goalId) dot(dots, points[i], radius);
-      background.fillStyle = colors.dot;
-      background.fill(dots);
+      for (let i = 1; i < points.length; i++) {
+        const point = points[i];
+        if (i !== goalId) dot(groupAt(point.z).dots, point, radius * (point.perspective ?? 1));
+      }
+      const linkOpacity = points.length > 700 ? .24 : points.length > 230 ? .45 : 1;
+      const treeOpacity = points.length > 700 ? .55 : points.length > 230 ? .68 : 1;
+      background.lineWidth = points.length > 230 ? .65 : 1;
+      for (let i = 0; i < groups.length; i++) {
+        const {links, tree, arrows, dots} = groups[i];
+        background.globalAlpha = linkOpacity * opacity[i];
+        background.strokeStyle = background.fillStyle = colors.edge;
+        background.stroke(links);
+        background.fill(arrows);
+        background.globalAlpha = treeOpacity * opacity[i];
+        background.strokeStyle = colors.tree;
+        background.stroke(tree);
+        background.globalAlpha = opacity[i];
+        background.fillStyle = colors.dot;
+        background.fill(dots);
+      }
+      background.globalAlpha = 1;
       if (goalId > 0) paintMark(background, points[goalId], colors.goal, 4);
       paintMark(background, center, goalId === 0 ? colors.goal : colors.ink, 5);
       requestPaint();
@@ -230,6 +261,22 @@ window.GalleryOverview = (() => {
       if (!frame) frame = requestAnimationFrame(paint);
     }
 
+    function projectSpatial() {
+      if (!spatial) spatial = GalleryOverview3d.place(model);
+      geometry = GalleryOverview3d.project(spatial, baseWidth, baseHeight, yaw, pitch);
+    }
+
+    function rotate(nextYaw, nextPitch) {
+      yaw = nextYaw % TAU;
+      pitch = Math.min(1.49, Math.max(-1.49, nextPitch));
+      if (!cameraFrame) cameraFrame = requestAnimationFrame(() => {
+        cameraFrame = 0;
+        if (!model || projection !== "3d" || Math.min(baseWidth, baseHeight) < 30) return;
+        projectSpatial();
+        paintBase();
+      });
+    }
+
     function resize() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!model || Math.min(width, height) < 30) return;
@@ -240,7 +287,8 @@ window.GalleryOverview = (() => {
       canvas.height = layer.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       background.setTransform(dpr, 0, 0, dpr, 0, 0);
-      geometry = layout(model, width, height);
+      if (projection === "3d") projectSpatial();
+      else geometry = layout(model, width, height);
       paintBase();
     }
 
@@ -263,7 +311,8 @@ window.GalleryOverview = (() => {
           state.map(value => value + 1).join("") : `State ${next + 1}`;
         note.textContent = `${label} · ${depth} ${depth === 1 ? "move" : "moves"} from here`;
       } else {
-        note.textContent = touch.matches ? "Tap a state to follow its path." : "Hover to preview · click to follow";
+        note.textContent = projection === "3d" ? (touch.matches ? "Drag to rotate · tap to move" : "Drag to rotate · click to move") :
+          touch.matches ? "Tap a state to follow its path." : "Hover to preview · click to follow";
       }
       requestPaint();
     }
@@ -275,7 +324,10 @@ window.GalleryOverview = (() => {
       let best = 0, distance = tolerance * tolerance;
       geometry.points.forEach((point, id) => {
         const candidate = (point.x - x) ** 2 + (point.y - y) ** 2;
-        if (candidate <= distance) { best = id; distance = candidate; }
+        if (candidate < distance || (candidate === distance && (point.z ?? 0) > (geometry.points[best].z ?? 0))) {
+          best = id;
+          distance = candidate;
+        }
       });
       return best;
     }
@@ -291,7 +343,7 @@ window.GalleryOverview = (() => {
       build?.abort();
       const request = build = new AbortController();
       focus(0);
-      model = geometry = null;
+      model = geometry = spatial = null;
       less.disabled = more.disabled = true;
       host.setAttribute("aria-busy", "true");
       count.textContent = "Mapping states…";
@@ -324,15 +376,51 @@ window.GalleryOverview = (() => {
       }
     }
 
-    canvas.addEventListener("pointermove", event => { if (event.pointerType !== "touch") focus(nearest(event, 11)); });
-    canvas.addEventListener("pointerleave", () => focus(0));
+    canvas.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      ignoreClick = false;
+      if (projection !== "3d" || !model) return;
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch, active: false};
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (drag?.id === event.pointerId) {
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (!drag.active && Math.hypot(dx, dy) < 5) return;
+        if (!drag.active) {
+          drag.active = true;
+          canvas.dataset.dragging = "true";
+          focus(0);
+        }
+        rotate(drag.yaw + dx * .012, drag.pitch - dy * .012);
+      } else if (!drag && event.pointerType !== "touch") {
+        focus(nearest(event, 11));
+      }
+    });
+    function endDrag(event) {
+      if (drag?.id !== event.pointerId) return;
+      const touchTap = event.type === "pointerup" && event.pointerType === "touch" && !drag.active;
+      ignoreClick = drag.active || touchTap;
+      drag = null;
+      delete canvas.dataset.dragging;
+      if (touchTap) select(nearest(event, 18));
+    }
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("lostpointercapture", endDrag);
+    canvas.addEventListener("pointerleave", () => { if (!drag) focus(0); });
     canvas.addEventListener("blur", () => focus(0));
-    canvas.addEventListener("click", event => select(nearest(event, event.pointerType === "touch" ? 18 : 12)));
+    canvas.addEventListener("click", event => {
+      if (!ignoreClick) select(nearest(event, event.pointerType === "touch" ? 18 : 12));
+      ignoreClick = false;
+    });
     canvas.addEventListener("keydown", event => {
       if (!model) return;
       const key = event.key;
       const last = model.nodes.length - 1;
-      if (key === "ArrowRight") focus(Math.min(last, focusId + 1));
+      const rotation = event.shiftKey && projection === "3d" ? ARROW_ROTATION[key] : null;
+      if (rotation) rotate(yaw + rotation[0], pitch + rotation[1]);
+      else if (key === "ArrowRight") focus(Math.min(last, focusId + 1));
       else if (key === "ArrowLeft") focus(Math.max(0, focusId - 1));
       else if (key === "Home" || key === "Escape") focus(0);
       else if (key === "End") focus(last);
@@ -353,6 +441,16 @@ window.GalleryOverview = (() => {
         origin = state.slice();
         originKey = key;
         rebuild();
+      },
+      setProjection(next) {
+        if ((next !== "2d" && next !== "3d") || next === projection) return;
+        projection = next;
+        host.dataset.projection = next;
+        canvas.setAttribute("aria-label", next === "3d"
+          ? "3D state graph. Shift plus arrow keys rotates the graph. Use left and right arrows to preview a position, then Enter to follow its path."
+          : "State graph. Use left and right arrows to preview a position, then Enter to follow its path.");
+        focus(focusId);
+        resize();
       },
       clearPreview() { focus(0); }
     };

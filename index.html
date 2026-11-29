@@ -23,8 +23,9 @@
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
   <link rel="stylesheet" href="knight-graph.css?v=1">
-  <link rel="stylesheet" href="gallery/gallery.css?v=overview-1">
-  <link rel="stylesheet" href="gallery/overview.css?v=1">
+  <link rel="stylesheet" href="gallery/gallery.css?v=overview-2">
+  <link rel="stylesheet" href="gallery/overview.css?v=2">
+  <link rel="stylesheet" href="gallery/overview-walk.css?v=1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -327,9 +328,16 @@
               <h3 id="currentGraphTitle">Pancake graph</h3>
               <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
             </div>
-            <div class="gallery-views" role="group" aria-label="Gallery view">
-              <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Neighbors</button>
-              <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryPosition galleryOverview">Graph overview</button>
+            <div class="gallery-view-controls">
+              <div class="gallery-views" role="group" aria-label="Gallery view">
+                <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Neighbors</button>
+                <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryPosition galleryOverview galleryWalk">Graph overview</button>
+              </div>
+              <div class="gallery-projections" id="galleryProjections" role="group" aria-label="Graph overview mode" hidden>
+                <button type="button" data-overview-projection="2d" aria-pressed="true" aria-controls="galleryOverview">2D</button>
+                <button type="button" data-overview-projection="3d" aria-pressed="false" aria-controls="galleryOverview">3D</button>
+                <button type="button" data-overview-projection="walk" aria-pressed="false" aria-controls="galleryWalk">Infinite walk</button>
+              </div>
             </div>
           </header>
           <div class="gallery-deck" id="galleryDeck" data-view="together">
@@ -341,6 +349,7 @@
                 </div>
                 <div id="neighborhood" class="neighborhood"></div>
                 <div id="galleryOverview" class="state-overview" hidden></div>
+                <div id="galleryWalk" class="gallery-walk" hidden></div>
               </div>
               <div class="gallery-timeline">
                 <label for="stepSlider" id="stepCap">Step 0 / 0</label>
@@ -464,7 +473,9 @@
   <script defer src="gallery/permutation-diagrams.js?v=paired-1"></script>
   <script defer src="gallery/neighborhood.js?v=paired-1"></script>
   <script defer src="gallery/overview-model.js?v=1"></script>
-  <script defer src="gallery/overview.js?v=1"></script>
-  <script defer src="gallery/gallery.js?v=overview-1"></script>
+  <script defer src="gallery/overview-3d.js?v=1"></script>
+  <script defer src="gallery/overview.js?v=2"></script>
+  <script defer src="gallery/overview-walk.js?v=1"></script>
+  <script defer src="gallery/gallery.js?v=overview-2"></script>
 </body>
 </html>

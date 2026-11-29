@@ -53,7 +53,8 @@
   var generatorDemoSteps = null;
 
   var graphPicker = document.getElementById("graphPicker");
-  var requestedId = new URLSearchParams(location.search).get("graph");
+  const initialParams = new URLSearchParams(location.search);
+  var requestedId = initialParams.get("graph");
   var gi = Math.max(0, graphs.findIndex(function (graph) { return graph.id === requestedId; }));
   var revision = 0;
   var sizeObserver = null;
@@ -251,9 +252,21 @@
   let moveDetail;
   let previewMove = -1;
   let viewMode = "together";
+  const requestedProjection = initialParams.get("projection");
+  let projection = ["3d", "walk"].includes(requestedProjection) ? requestedProjection : "2d";
+  const projectionButtons = Array.from($("galleryProjections").querySelectorAll("button"));
   let positionPreview = null;
   const neighborhood = GalleryNeighborhood.create($("neighborhood"), applySingleGenerator, previewNeighbor);
-  const overview = GalleryOverview.create($("galleryOverview"), selectOverviewPosition, previewOverviewPosition);
+  const overview = GalleryOverview.create(
+    $("galleryOverview"),
+    route => { if (projection !== "walk") selectOverviewPosition(route); },
+    route => { if (projection !== "walk") previewOverviewPosition(route); }
+  );
+  const walk = GalleryOverviewWalk.create(
+    $("galleryWalk"),
+    route => { if (projection === "walk") selectOverviewPosition(route); },
+    route => { if (projection === "walk") previewOverviewPosition(route); }
+  );
 
   function syncGraphList() {
     graphList.querySelectorAll(".graph-item").forEach(function (btn) {
@@ -351,13 +364,28 @@
 
   function setView(next, writeUrl = true) {
     const together = next === "together";
+    const walking = !together && projection === "walk";
     viewMode = next;
+    if (walking && (playing || sweepTimer || btnPlay.dataset.busy === "1")) {
+      cancelSearch();
+      stopSweep();
+      stopPlayback();
+      resetAnim();
+    }
     $("viewPosition").setAttribute("aria-pressed", String(together));
     $("viewGraph").setAttribute("aria-pressed", String(!together));
     $("galleryStage").dataset.view = $("galleryDeck").dataset.view = next;
     $("neighborhood").hidden = !together;
-    $("galleryOverview").hidden = together;
-    if (together) overview.clearPreview();
+    $("galleryOverview").hidden = together || walking;
+    $("galleryWalk").hidden = !walking;
+    $("galleryProjections").hidden = together;
+    $("btnRandomWalk").hidden = walking;
+    for (const button of projectionButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.overviewProjection === projection));
+    }
+    walk.setActive(walking);
+    overview.clearPreview();
+    if (!together && !walking) overview.setProjection(projection);
     setPositionPreview(null);
     syncStepUi();
     requestAnimationFrame(resizeViz);
@@ -366,11 +394,20 @@
       url.hash = "gallery";
       if (together) url.searchParams.delete("view");
       else url.searchParams.set("view", "graph");
+      if (together || projection === "2d") url.searchParams.delete("projection");
+      else url.searchParams.set("projection", projection);
       try { history.replaceState(history.state, "", url); } catch (_) {}
     }
   }
   $("viewPosition").addEventListener("click", () => setView("together"));
   $("viewGraph").addEventListener("click", () => setView("overview"));
+  for (const button of projectionButtons) {
+    button.addEventListener("click", () => {
+      if (projection === button.dataset.overviewProjection) return;
+      projection = button.dataset.overviewProjection;
+      setView("overview");
+    });
+  }
 
   function updateGraphHeading() {
     const graph = activeGraph();
@@ -400,6 +437,7 @@
 
 
   function applySingleGenerator(genIdx) {
+    walk.pause();
     const graph = activeGraph();
     if (!graph || genIdx < 0 || genIdx >= ExhibitMoves.available(graph)) return;
     const base = currentState();
@@ -653,6 +691,7 @@
         previewMove = -1;
       }
       if (viewMode === "together") neighborhood.update(current, position);
+      else if (projection === "walk") walk.update(current, position);
       else overview.update(current, position);
       syncPositionStatus();
       previewGenerator(previewMove);
@@ -661,6 +700,7 @@
   }
 
   function showGraph() {
+    walk.pause();
     cancelSearch();
     stopSweep();
     generatorDemoSteps = null;
@@ -749,6 +789,7 @@
   }
 
   btnPlay.addEventListener("click", function () {
+    walk.pause();
     if (btnPlay.dataset.busy === "1") return;
 
     if (playing) {
@@ -827,6 +868,7 @@
   $("btnNext").addEventListener("click", () => selectAdjacent(1));
 
   stepSlider.addEventListener("input", function () {
+    walk.pause();
     cancelSearch();
     stopSweep();
     stopPlayback();
@@ -848,6 +890,7 @@
   }
 
   function runGeneratorSweep() {
+    walk.pause();
     cancelSearch();
     var g = activeGraph();
     if (!g || !ExhibitMoves.available(g)) return;
@@ -946,6 +989,7 @@
   }
 
   function rebuildGraph(graph) {
+    walk.pause();
     cancelSearch();
     stopPlayback();
     stopSweep();
@@ -990,6 +1034,7 @@
   if (btnRw) btnRw.addEventListener("click", runRandomWalk);
 
   function resetGraphState() {
+    walk.pause();
     cancelSearch();
     var g = activeGraph();
     if (!g) return;
@@ -1221,6 +1266,6 @@
   }
 
   showGraph();
-  const requestedView = new URLSearchParams(location.search).get("view");
+  const requestedView = initialParams.get("view");
   setView(["graph", "infinite", "overview"].includes(requestedView) ? "overview" : "together", false);
 })();
