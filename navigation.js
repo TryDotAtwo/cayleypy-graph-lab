@@ -24,7 +24,7 @@
   menu.addEventListener("click", event => {
     if (event.target.closest("a")) setOpen(false);
   });
-  window.matchMedia("(max-width: 840px)").addEventListener("change", event => {
+  window.matchMedia("(max-width: 1080px)").addEventListener("change", event => {
     if (!event.matches) setOpen(false);
   });
 })();

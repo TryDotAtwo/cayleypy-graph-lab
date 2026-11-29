@@ -9,7 +9,8 @@
     ["graph-views", "#graph-views > .frame", undefined, ".example-tabs [role=tab]"],
     ["gallery", ".gallery-intro", ".gallery-lab"],
     ["research", "#research > .frame"],
-    ["community", ".community-panel"]
+    ["community", ".community-panel"],
+    ["board", "#board .section-heading", "#board .people"]
   ].map(([id, first, last = first, tabs]) => ({
     first: document.querySelector(first),
     last: document.querySelector(last),
