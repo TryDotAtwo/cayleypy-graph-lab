@@ -16,7 +16,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lab-modes.css">
-  <link rel="stylesheet" href="directory.css">
+  <link rel="stylesheet" href="project-guide.css">
+  <link rel="stylesheet" href="graph-views.css">
   <link rel="stylesheet" href="research.css">
 </head>
 <body>
@@ -61,7 +62,7 @@
         <h1 id="hero-title">Big graphs.<br><em>Short paths.</em></h1>
         <p>CayleyPy is an open-source project using AI to solve puzzles and study the mathematics of symmetry.</p>
         <div class="hero-actions">
-          <a class="action primary" href="#project-directions">Explore the project</a>
+          <a class="action primary" href="#community">Do math with us</a>
         </div>
       </div>
       <section id="experiments" class="lab modes-lab" aria-label="CayleyPy interactive experiments">
@@ -95,65 +96,114 @@
       </section>
     </section>
     <section id="project-directions" class="project-directions" aria-labelledby="directions-title">
-      <div class="frame directory-layout">
-        <div class="directory-picker">
-          <h2 id="directions-title">Project guide<span>.</span></h2>
-          <label class="sr" for="project-topic">Project topic</label>
-          <select id="project-topic" aria-controls="project-topic-details">
-            <option value="code" selected>Code &amp; docs</option>
-            <option value="overview">Project overview</option>
-            <option value="papers">Papers</option>
-            <option value="kaggle">Benchmarks &amp; data</option>
-            <option value="room">Research room</option>
-            <option value="seminar">Seminar</option>
-            <option value="talks">Talks &amp; recordings</option>
-            <option value="board">Advisory board</option>
-            <option value="join">Get involved</option>
-          </select>
+      <div class="frame">
+        <div class="section-heading"><h2 id="directions-title">Project guide<span>.</span></h2></div>
+        <div class="directions-layout">
+          <div class="directions-map">
+            <div class="directions-nodes" role="tablist" aria-label="Project directions">
+              <svg class="directions-spokes" viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M100 40 500 200M300 40V200M500 40 100 200M100 120H500" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <button id="dir-tab-code" data-direction="code" type="button" role="tab" aria-controls="dir-panel-code" aria-selected="false" tabindex="-1">Code &amp; docs</button>
+              <button id="dir-tab-papers" data-direction="papers" type="button" role="tab" aria-controls="dir-panel-papers" aria-selected="false" tabindex="-1">Papers</button>
+              <button id="dir-tab-kaggle" data-direction="kaggle" type="button" role="tab" aria-controls="dir-panel-kaggle" aria-selected="false" tabindex="-1">Benchmarks &amp; data</button>
+              <button id="dir-tab-room" data-direction="room" type="button" role="tab" aria-controls="dir-panel-room" aria-selected="false" tabindex="-1">Research room</button>
+              <button id="dir-tab-overview" data-direction="overview" type="button" role="tab" aria-controls="dir-panel-overview" aria-selected="true">Overview</button>
+              <button id="dir-tab-seminar" data-direction="seminar" type="button" role="tab" aria-controls="dir-panel-seminar" aria-selected="false" tabindex="-1">Seminar</button>
+              <button id="dir-tab-join" data-direction="join" type="button" role="tab" aria-controls="dir-panel-join" aria-selected="false" tabindex="-1">Get involved</button>
+              <button id="dir-tab-board" data-direction="board" type="button" role="tab" aria-controls="dir-panel-board" aria-selected="false" tabindex="-1">Advisory board</button>
+              <button id="dir-tab-talks" data-direction="talks" type="button" role="tab" aria-controls="dir-panel-talks" aria-selected="false" tabindex="-1">Talks</button>
+            </div>
+          </div>
+          <div class="directions-details">
+            <div id="dir-panel-overview" role="tabpanel" aria-labelledby="dir-tab-overview" tabindex="0">
+              <h3>What is CayleyPy?</h3>
+              <p>CayleyPy is an open-source Python library and research community. We study puzzles, paths and patterns in graphs.</p>
+              <a href="#tab-puzzle" data-lab-mode="puzzle">Try the cube</a>
+              <a href="#research">Explore the research</a>
+            </div>
+            <div id="dir-panel-code" role="tabpanel" aria-labelledby="dir-tab-code" tabindex="0" hidden>
+              <h3>Code &amp; documentation</h3>
+              <p>Define your own moves and search the resulting graph in Python.</p>
+              <a href="https://cayleypy.github.io/cayleypy-docs/">Documentation</a>
+              <a href="https://github.com/cayleypy/cayleypy">Source code</a>
+            </div>
+            <div id="dir-panel-board" role="tabpanel" aria-labelledby="dir-tab-board" tabindex="0" hidden>
+              <h3>Scientific advisory board</h3>
+              <p>Six mathematicians and physicists advise the project, including Fields Medalists Maxim Kontsevich and Stanislav Smirnov.</p>
+              <a href="https://cayleypy.github.io/scientific-advisory-board/">Meet the advisors</a>
+            </div>
+            <div id="dir-panel-seminar" role="tabpanel" aria-labelledby="dir-tab-seminar" tabindex="0" hidden>
+              <h3>Research seminar</h3>
+              <p>Yan Soibelman and the CayleyPy team host the Quantum Mathematics and Artificial Intelligence seminar.</p>
+              <a href="https://cayleypy.github.io/cayleypy-seminars/">Seminar program</a>
+              <a href="https://www.youtube.com/@MCPseminar">Recordings</a>
+            </div>
+            <div id="dir-panel-room" role="tabpanel" aria-labelledby="dir-tab-room" tabindex="0" hidden>
+              <h3>Polymath research room</h3>
+              <p>Work on open problems with mathematicians and AI agents.</p>
+              <a href="https://dlgt.io/rooms/cayley/">Enter the Cayley room</a>
+            </div>
+            <div id="dir-panel-papers" role="tabpanel" aria-labelledby="dir-tab-papers" tabindex="0" hidden>
+              <h3>Research papers</h3>
+              <p>Read the methods and results behind the experiments.</p>
+              <a href="#papers" data-dialog="papers">Browse papers</a>
+            </div>
+            <div id="dir-panel-talks" role="tabpanel" aria-labelledby="dir-tab-talks" tabindex="0" hidden>
+              <h3>Talks &amp; presentations</h3>
+              <p>Watch the IHES lecture on graph embeddings or read a solver author’s account.</p>
+              <a href="https://youtu.be/RkmBwlSyhfA">IHES lecture</a>
+              <a href="#talks" data-dialog="talks">All talks &amp; write-ups</a>
+            </div>
+            <div id="dir-panel-kaggle" role="tabpanel" aria-labelledby="dir-tab-kaggle" tabindex="0" hidden>
+              <h3>Benchmarks &amp; data</h3>
+              <p>Benchmark a solver or download the project’s graph-search data.</p>
+              <a href="#kaggle" data-dialog="kaggle">Kaggle challenges</a>
+              <a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS atlas</a>
+              <a href="https://huggingface.co/datasets/TryDotAtwo/multigpu-beam-rtx3060-scaling-20261004">Beam search benchmarks</a>
+            </div>
+            <div id="dir-panel-join" role="tabpanel" aria-labelledby="dir-tab-join" tabindex="0" hidden>
+              <h3>Get involved</h3>
+              <p>Bring a mathematical question to the room or pick up a library issue.</p>
+              <a href="https://dlgt.io/rooms/cayley/">Join the room</a>
+              <a href="https://github.com/cayleypy/cayleypy/issues">GitHub issues</a>
+            </div>
+          </div>
         </div>
-        <div id="project-topic-details" aria-live="polite">
-          <div data-topic="code">
-            <p>Define your own moves and search the resulting graph in Python.</p>
-            <a href="https://cayleypy.github.io/cayleypy-docs/">Documentation</a>
-            <a href="https://github.com/cayleypy/cayleypy">Source code</a>
+      </div>
+    </section>
+
+    <section id="graph-views" class="graph-views" aria-labelledby="views-title">
+      <div class="frame">
+        <div class="views-intro">
+          <div class="section-heading"><h2 id="views-title">Same graph. Two views<span>.</span></h2></div>
+          <p>Pick a dot in either view. The same position and its three neighbors light up in both.</p>
+        </div>
+        <div class="views-card">
+          <div class="views-pair">
+            <figure class="views-figure views-flat">
+              <figcaption>Distance rings</figcaption>
+              <p class="views-note">Each ring is one swap farther from 1234.</p>
+              <canvas id="views-rings" role="img" aria-label="Distance rings">24 positions arranged by swap distance from 1234.</canvas>
+            </figure>
+            <figure class="views-figure views-spatial">
+              <figcaption>3D permutohedron</figcaption>
+              <p class="views-note">Drag to turn the graph in space.</p>
+              <canvas id="views-solid" role="img" aria-label="3D permutohedron">The same 24 positions form a truncated octahedron.</canvas>
+            </figure>
+            <span class="views-equals" aria-hidden="true">=</span>
           </div>
-          <div data-topic="overview" hidden>
-            <p>Start with a puzzle, then see how the same ideas apply to larger graphs.</p>
-            <a href="#tab-puzzle" data-lab-mode="puzzle">Try the cube</a>
-            <a href="#research">Explore the research</a>
-          </div>
-          <div data-topic="papers" hidden>
-            <p>Read the methods and results behind the experiments.</p>
-            <a href="#papers" data-dialog="papers">Browse papers</a>
-          </div>
-          <div data-topic="kaggle" hidden>
-            <p>Benchmark a solver or download the project’s graph-search data.</p>
-            <a href="#kaggle" data-dialog="kaggle">Kaggle challenges</a>
-            <a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS atlas</a>
-            <a href="https://huggingface.co/datasets/TryDotAtwo/multigpu-beam-rtx3060-scaling-20261004">Beam search benchmarks</a>
-          </div>
-          <div data-topic="room" hidden>
-            <p>Work on open problems with mathematicians and AI agents.</p>
-            <a href="https://dlgt.io/rooms/cayley/">Enter the Cayley room</a>
-          </div>
-          <div data-topic="seminar" hidden>
-            <p>Yan Soibelman and the CayleyPy team host the Quantum Mathematics and Artificial Intelligence seminar.</p>
-            <a href="https://cayleypy.github.io/cayleypy-seminars/">Seminar program</a>
-            <a href="https://www.youtube.com/@MCPseminar">Recordings</a>
-          </div>
-          <div data-topic="talks" hidden>
-            <p>Watch the IHES lecture on graph embeddings or read a solver author’s account.</p>
-            <a href="https://youtu.be/RkmBwlSyhfA">IHES lecture</a>
-            <a href="#talks" data-dialog="talks">All talks &amp; write-ups</a>
-          </div>
-          <div data-topic="board" hidden>
-            <p>Six mathematicians and physicists advise the project, including Fields Medalists Maxim Kontsevich and Stanislav Smirnov.</p>
-            <a href="https://cayleypy.github.io/scientific-advisory-board/">Meet the advisors</a>
-          </div>
-          <div data-topic="join" hidden>
-            <p>Bring a mathematical question to the room or pick up a library issue.</p>
-            <a href="https://dlgt.io/rooms/cayley/">Join the room</a>
-            <a href="https://github.com/cayleypy/cayleypy/issues">GitHub issues</a>
+          <div class="views-controls">
+            <div class="views-position">
+              <label for="views-state">Position</label>
+              <select id="views-state"><option value="4312">4312</option></select>
+              <p id="views-status" role="status">4312 · 5 swaps from 1234</p>
+            </div>
+            <div class="views-actions">
+              <a id="views-cube" href="#tab-puzzle" data-lab-mode="puzzle" data-lab-position="4312">Show on cube</a>
+              <button id="views-rotate" type="button" aria-controls="views-solid" aria-label="Rotate 3D view">Rotate</button>
+              <button id="views-reset" type="button" aria-controls="views-rings views-solid">Reset</button>
+            </div>
           </div>
         </div>
       </div>
@@ -217,10 +267,12 @@
   </dialog>
   <script src="resources.js"></script>
   <script src="lab-model.js"></script>
-  <script src="graph-field.js"></script>
+  <script src="graph-field.js?v=cube-pick"></script>
   <script src="unified-cube.js"></script>
-  <script src="directory.js"></script>
+  <script src="project-guide.js"></script>
   <script src="app.js"></script>
-  <script src="lab-modes.js"></script>
+  <script src="lab-modes.js?v=cube-pick"></script>
+  <script src="graph-views.js"></script>
+  <script src="view-controls.js"></script>
 </body>
 </html>

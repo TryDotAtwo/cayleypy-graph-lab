@@ -213,7 +213,7 @@
         const d = Math.hypot(x - p.x, y - p.y);
         if (d <= best) { best = d; nearest = key; }
       }
-      return neighbors(word).includes(nearest) ? nearest : null;
+      return mode === "puzzle" || neighbors(word).includes(nearest) ? nearest : null;
     }
     function move(event) {
       const next = event.pointerType === "touch" ? null : pick(event);

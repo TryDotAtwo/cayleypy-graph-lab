@@ -44,7 +44,10 @@
   let startWord = word;
   let layer = model.distance(word);
   const walkHistory = [];
-  const graph = window.UnifiedGraph.mount(byId("shared-graph"), {onPick: move, cubeInset: cubeCanvas});
+  const graph = window.UnifiedGraph.mount(byId("shared-graph"), {
+    onPick: next => mode === "puzzle" ? restart(next) : move(next),
+    cubeInset: cubeCanvas
+  });
   const cube = window.UnifiedCube.mount(cubeCanvas, {
     onSwap: index => move(model.neighbors(word)[index])
   });
@@ -68,7 +71,7 @@
 
   function restart(next) {
     walkHistory.length = 0;
-    startWord = next;
+    if (next !== model.goal) startWord = next;
     setPosition(next);
   }
 
@@ -120,7 +123,7 @@
         break;
       case "puzzle": {
         const left = neighbors.indexOf(path[1]) + 1;
-        caption = "Digits label corner–edge pairs. Tap two neighboring pairs on top to swap them.";
+        caption = "Pick any dot to set the cube. Tap two neighboring pairs on top to swap them.";
         action = distance ? "Swap slots " + left + " and " + (left + 1) : "Replay solution";
         other = "Scramble";
         break;
@@ -202,7 +205,11 @@
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a");
     if (link?.dataset.direction) window.CayleyDirectory.select(link.dataset.direction);
-    if (link?.dataset.labMode) selectMode(link.dataset.labMode);
+    if (link?.dataset.labMode) {
+      const position = link.dataset.labPosition;
+      if (model.words.includes(position)) restart(position);
+      selectMode(link.dataset.labMode);
+    }
   });
 
   function tabInAddress() {
