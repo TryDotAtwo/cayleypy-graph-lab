@@ -117,17 +117,6 @@ window.CayleyClient = (function () {
     };
   }
 
-  function randomWalkFromCenter(center, generators, seed, steps) {
-    var rng = mulberry32(seed >>> 0);
-    var st = center.slice();
-    for (var t = 0; t < steps; t++) {
-      var gid = (rng() * generators.length) | 0;
-      st = applyPerm(st, generators[gid]);
-    }
-    return st;
-  }
-
-  /** Цепочка состояний для анимации случайного блуждания (тот же RNG, что randomWalkFromCenter). */
   function randomWalkTrace(center, generators, names, seed, steps) {
     var rng = mulberry32(seed >>> 0);
     var st = center.slice();
@@ -144,51 +133,57 @@ window.CayleyClient = (function () {
     return out;
   }
 
-  function flattenStateForClient(state) {
-    if (!state || !state.length) return [];
-    if (typeof state[0] !== "object" || state[0] === null) {
-      return state.slice();
+  // Walk back using the available generators, even in a directed graph.
+  function reverseTrace(trace, generators, names) {
+    var ids = [];
+    var inverseWords = new Map();
+    var byPermutation = new Map(generators.map((perm, i) => [stateKey(perm), i]));
+    for (var i = trace.length - 1; i > 0; i--) {
+      var id = names.indexOf(trace[i].edge);
+      if (id < 0) return null;
+      if (!inverseWords.has(id)) {
+        var perm = generators[id];
+        var inverse = CayleyPrepare.inversePerm(perm);
+        var direct = byPermutation.get(stateKey(inverse));
+        var word = [];
+        if (direct !== undefined) {
+          word.push(direct);
+        } else {
+          // For order m, m − 1 copies of the move give its inverse.
+          for (var power = perm; power.some((value, index) => value !== index); power = applyPerm(power, perm)) {
+            word.push(id);
+          }
+        }
+        inverseWords.set(id, word);
+      }
+      ids.push(...inverseWords.get(id));
     }
-    var flat = [];
-    var i;
-    for (i = 0; i < state.length; i++) {
-      var row = state[i];
-      var j;
-      for (j = 0; j < row.length; j++) flat.push(row[j]);
-    }
-    return flat;
+    return pathToSteps(trace.at(-1).state, ids, generators, names);
   }
 
-  /** Пересчёт вариантов поиска в браузере после смены start_state (векторные головоломки из Python). */
-  function rematerializeVectorPuzzle(g) {
-    if (!g || !g.generator_permutations || !g.generator_permutations.length) return;
-    var center = flattenStateForClient(g.central_state);
-    var start = flattenStateForClient(g.start_state);
-    if (center.length !== start.length) return;
-    var names = g.generator_names || [];
-    var variants = buildFourVariants(start, center, g.generator_permutations, names, {
-      graphId: g.id || "",
-    });
-    g.variants = variants;
-    g.steps = variants[0].steps;
-    g.path_gen_ids = variants[0].path_gen_ids;
-    g.path_string = variants[0].path_string;
+  function initialVariants(g, center, generators, names) {
+    var saved = g._saved_start_state;
+    var replay = g._saved_return_moves;
+    g._saved_start_state = undefined;
+    g._saved_return_moves = undefined;
+    if (saved?.length === center.length) {
+      return [{steps: storedReturnPath(saved, center, generators, names, replay) ||
+        [{state: saved, edge: null}]}];
+    }
+    var seed = g.shuffle_seed || 0;
+    var scramble = randomWalkTrace(center, generators, names, seed + 17, 5 + (seed % 11));
+    if (center.length < 8 || g.client_engine === "hungarian_rings") {
+      return buildFourVariants(scramble.at(-1).state, center, generators, names);
+    }
+    return [{steps: reverseTrace(scramble, generators, names)}];
   }
 
-  /** Как rematerializeVectorPuzzle, но без блокировки UI (для RW / сброса / восстановления сессии). */
-  async function rematerializeVectorPuzzleAsync(g) {
-    if (!g || !g.generator_permutations || !g.generator_permutations.length) return;
-    var center = flattenStateForClient(g.central_state);
-    var start = flattenStateForClient(g.start_state);
-    if (center.length !== start.length) return;
-    var names = g.generator_names || [];
-    var variants = await buildFourVariantsAsync(start, center, g.generator_permutations, names, {
-      graphId: g.id || "",
-    });
-    g.variants = variants;
-    g.steps = variants[0].steps;
-    g.path_gen_ids = variants[0].path_gen_ids;
-    g.path_string = variants[0].path_string;
+  function storedReturnPath(start, goal, generators, names, moves) {
+    if (!Array.isArray(moves)) return null;
+    var path = moves.map(edge => names.indexOf(edge));
+    if (path.some(id => id < 0)) return null;
+    var steps = pathToSteps(start, path, generators, names);
+    return stateKey(steps.at(-1).state) === stateKey(goal) ? steps : null;
   }
 
   function hammingToCenter(state, center) {
@@ -620,35 +615,41 @@ window.CayleyClient = (function () {
     });
   }
 
-  /** Позиции слотов для p5: два круга, пересечения усредняются. */
   function layoutHungarianRings(left_size, left_index, right_size, right_index, full_size, w, h) {
-    var right_ring = createRightRing(left_size, left_index, right_size, right_index, full_size);
-    var cxL = w * 0.34;
-    var cxR = w * 0.66;
-    var cy = h * 0.52;
-    var R = Math.min(w, h) * 0.3;
-    var pos = [];
-    var k;
-    for (k = 0; k < left_size; k++) {
-      var ang = -Math.PI / 2 + (k / left_size) * 2 * Math.PI;
-      pos[k] = { x: cxL + R * Math.cos(ang), y: cy + R * Math.sin(ang), ring: "L" };
+    var rightOrder = createRightRing(left_size, left_index, right_size, right_index, full_size);
+    var leftOrder = range(0, left_size);
+    var left = { x: -1, radius: 1, firstAngle: 0, slots: leftOrder };
+    var right = { x: right_size / left_size, radius: right_size / left_size, firstAngle: -Math.PI, slots: rightOrder };
+
+    if (getIntersections(left_index, right_index) === 2) {
+      // In unit coordinates the shared slots are (0, -1) and (0, 1).
+      // The number of intervening slots fixes each circle's subtended angle.
+      var alpha = Math.PI * left_index / left_size;
+      var beta = Math.PI * right_index / right_size;
+      left.x = -1 / Math.tan(alpha);
+      left.radius = 1 / Math.sin(alpha);
+      left.firstAngle = -alpha;
+      right.x = 1 / Math.tan(beta);
+      right.radius = 1 / Math.sin(beta);
+      right.firstAngle = beta - Math.PI;
     }
-    for (k = 0; k < right_ring.length; k++) {
-      var idx = right_ring[k];
-      var angR = -Math.PI / 2 + (k / right_ring.length) * 2 * Math.PI;
-      var p = { x: cxR + R * Math.cos(angR), y: cy + R * Math.sin(angR), ring: "R" };
-      if (!pos[idx]) pos[idx] = p;
-      else {
-        pos[idx].x = (pos[idx].x + p.x) / 2;
-        pos[idx].y = (pos[idx].y + p.y) / 2;
-      }
-    }
-    for (var i = 0; i < full_size; i++) {
-      if (!pos[i]) {
-        pos[i] = { x: w * 0.5, y: h * 0.5, ring: "?" };
-      }
-    }
-    return { positions: pos, right_ring_order: right_ring, left_size: left_size };
+
+    var minX = Math.min(left.x - left.radius, right.x - right.radius);
+    var maxX = Math.max(left.x + left.radius, right.x + right.radius);
+    var pad = Math.min(28, Math.min(w, h) * 0.1);
+    var scale = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (2 * Math.max(left.radius, right.radius)));
+    var positions = new Array(full_size);
+    [left, right].forEach(function (ring) {
+      ring.x = w / 2 + (ring.x - (minX + maxX) / 2) * scale;
+      ring.y = h / 2;
+      ring.radius *= scale;
+      ring.slots.forEach(function (slot, index) {
+        if (positions[slot]) return;
+        var angle = ring.firstAngle + 2 * Math.PI * index / ring.slots.length;
+        positions[slot] = { x: ring.x + ring.radius * Math.cos(angle), y: ring.y + ring.radius * Math.sin(angle) };
+      });
+    });
+    return { positions: positions, rings: { L: left, R: right }, right_ring_order: rightOrder, left_size: left_size };
   }
 
   /** Один вариант — beam search (Hamming) + greedy; опционально двусторонний обход для кубов. searchOpts: { graphId }. */
@@ -909,7 +910,6 @@ window.CayleyClient = (function () {
 
   function materializeHungarianRings(g) {
     var n = g.ui && g.ui.n ? g.ui.n : 6;
-    var seed = g.shuffle_seed || 0;
     var p = getSantaParametersFromN(n);
     var hg = hungarianRingsGenerators(p.left_size, p.left_index, p.right_size, p.right_index);
     var gens = hg.generators;
@@ -917,20 +917,7 @@ window.CayleyClient = (function () {
     var fs = gens[0].length;
     var center = range(0, fs);
 
-    var walkSteps = g._rw_steps !== undefined ? g._rw_steps : 5 + (seed % 11);
-    var start;
-    if (
-      g._saved_start_state &&
-      Array.isArray(g._saved_start_state) &&
-      g._saved_start_state.length === center.length
-    ) {
-      start = g._saved_start_state.slice();
-    } else {
-      start = randomWalkFromCenter(center, gens, seed + 17, walkSteps);
-    }
-    g._saved_start_state = undefined;
-
-    var variants = buildFourVariants(start, center, gens, names);
+    var variants = initialVariants(g, center, gens, names);
 
     g.kind = "permutation";
     g.hr_layout = {
@@ -946,8 +933,8 @@ window.CayleyClient = (function () {
     });
     g.generator_hints = generatorHints(names, "hungarian_rings");
     g.central_state = center;
-    g.start_state = start;
-    g.prepare_line = 'prepare_graph("hungarian_rings", n=' + n + ")  —  JS";
+    g.start_state = variants[0].steps[0].state;
+    g.prepare_line = 'import cayleypy as cp\ngraph = cp.prepare_graph("hungarian_rings", n=' + n + ')';
     g.variants = variants;
     g.path_gen_ids = variants[0].path_gen_ids;
     g.path_string = variants[0].path_string;
@@ -977,21 +964,7 @@ window.CayleyClient = (function () {
     var names = built.names;
     var center = built.central;
 
-    var walkSteps = g._rw_steps !== undefined ? g._rw_steps : 5 + (seed % 11);
-    var start;
-    if (
-      g._saved_start_state &&
-      Array.isArray(g._saved_start_state) &&
-      g._saved_start_state.length === center.length
-    ) {
-      start = g._saved_start_state.slice();
-    } else {
-      start = randomWalkFromCenter(center, gens, seed + 17, walkSteps);
-    }
-
-    g._saved_start_state = undefined;
-
-    var variants = buildFourVariants(start, center, gens, names);
+    var variants = initialVariants(g, center, gens, names);
 
     g.kind = "permutation";
     g.hr_layout = null;
@@ -1001,17 +974,22 @@ window.CayleyClient = (function () {
     });
     g.generator_hints = generatorHints(names, g.prepare_name || g.id);
     g.central_state = center;
-    g.start_state = start;
+    g.start_state = variants[0].steps[0].state;
 
-    var pl = 'prepare_graph("' + (g.prepare_name || "") + '"';
-    if (n != null && !isNaN(Number(n)) && Number(n) > 0) {
-      pl += ", n=" + n;
+    let factory;
+    if (g.id === "rand_generators") {
+      // Reproduce this browser draw exactly, independently of Python's RNG.
+      factory = "CayleyGraphDef.create(\n    generators=" + JSON.stringify(gens) +
+        ",\n    generator_names=" + JSON.stringify(names) + "\n)";
+    } else if (g.id === "top_spin") {
+      factory = "PermutationGroups.top_spin(n=" + n + ", k=" + Math.min(4, n) + ")";
+    } else {
+      const args = ['"' + g.prepare_name + '"', "n=" + n];
+      if (kCycles) args.push("k=" + kw.k);
+      if (g.id === "conjugacy_class") args.push("classes={(2, 2): None}");
+      factory = "prepare_graph(" + args.join(", ") + ")";
     }
-    if (kCycles && kw.k != null) {
-      pl += ", k=" + kw.k;
-    }
-    pl += ")";
-    g.prepare_line = pl;
+    g.prepare_line = "import cayleypy as cp\ngraph = cp." + factory;
 
     g.variants = variants;
     g.path_gen_ids = variants[0].path_gen_ids;
@@ -1039,8 +1017,7 @@ window.CayleyClient = (function () {
     buildFourVariants: buildFourVariants,
     buildFourVariantsAsync: buildFourVariantsAsync,
     randomWalkTrace: randomWalkTrace,
-    flattenStateForClient: flattenStateForClient,
-    rematerializeVectorPuzzle: rematerializeVectorPuzzle,
-    rematerializeVectorPuzzleAsync: rematerializeVectorPuzzleAsync,
+    reverseTrace: reverseTrace,
+    storedReturnPath: storedReturnPath,
   };
 })();

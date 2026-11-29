@@ -73,50 +73,6 @@ window.CayleyPrepare = (function () {
     return out;
   }
 
-  function enumeratePerms(n) {
-    var arr = range(0, n);
-    var out = [];
-    function rec(pos) {
-      if (pos === n) {
-        out.push(arr.slice());
-        return;
-      }
-      for (var i = pos; i < n; i++) {
-        var t = arr[pos];
-        arr[pos] = arr[i];
-        arr[i] = t;
-        rec(pos + 1);
-        t = arr[pos];
-        arr[pos] = arr[i];
-        arr[i] = t;
-      }
-    }
-    rec(0);
-    return out;
-  }
-
-  /** Цикл-структура однострочной перестановки p[i]=образ i при действии на позиции. */
-  function cycleTypeKey(p) {
-    var n = p.length;
-    var vis = new Array(n);
-    var lens = [];
-    for (var i = 0; i < n; i++) {
-      if (vis[i]) continue;
-      var len = 0;
-      var j = i;
-      while (!vis[j]) {
-        vis[j] = true;
-        j = p[j];
-        len++;
-      }
-      lens.push(len);
-    }
-    lens.sort(function (a, b) {
-      return b - a;
-    });
-    return lens.join(",");
-  }
-
   function pancake(n) {
     var generators = [];
     var names = [];
@@ -140,7 +96,7 @@ window.CayleyPrepare = (function () {
   }
 
   function topSpin(n, k) {
-    k = k === undefined ? 4 : k;
+    k = Math.min(k === undefined ? 4 : k, n);
     var revK = [];
     for (var a = k - 1; a >= 0; a--) revK.push(a);
     return {
@@ -357,6 +313,9 @@ window.CayleyPrepare = (function () {
 
   function randGenerators(n, k, seed) {
     var rng = mulberry32((seed || 0) >>> 0);
+    // There are only two distinct permutations on two positions.
+    for (var size = 2, count = 1; size <= n && count < k; size++) count *= size;
+    k = Math.min(k, count);
     var generators = [];
     var names = [];
     var seen = {};
@@ -373,29 +332,39 @@ window.CayleyPrepare = (function () {
     return { generators: generators, names: names, central: range(0, n) };
   }
 
+  function permutationsWithCycleLengths(n, lengths) {
+    if (lengths.reduce(function (sum, length) { return sum + length; }, 0) > n) return [];
+    var sizes = lengths.filter(function (length) { return length > 1; }).sort(function (a, b) { return b - a; });
+    var matches = [];
+    function addCycle(slots, cycles) {
+      var depth = cycles.length;
+      if (depth === sizes.length) {
+        matches.push(permutationFromCycles(n, cycles));
+        return;
+      }
+      var size = sizes[depth];
+      // Anchor each cycle at its smallest slot and order equal-length cycles.
+      var previous = sizes[depth - 1] === size ? cycles[depth - 1][0] : -1;
+      for (var positions of combinations(slots, size)) {
+        if (positions[0] <= previous) continue;
+        var remaining = slots.filter(function (slot) { return !positions.includes(slot); });
+        for (var tail of permutationsOf(positions.slice(1))) {
+          addCycle(remaining, cycles.concat([[positions[0]].concat(tail)]));
+        }
+      }
+    }
+    addCycle(range(0, n), []);
+    return matches;
+  }
+
   function conjugacyClasses(n, classesSpec, seed) {
     var generators = [];
     var names = [];
-    var all = enumeratePerms(n);
     var seed0 = seed || 0;
     for (var ci = 0; ci < classesSpec.length; ci++) {
       var entry = classesSpec[ci];
-      var lengths = entry[0].slice();
       var nSamples = entry[1];
-      var sumL = 0;
-      for (var z = 0; z < lengths.length; z++) sumL += lengths[z];
-      while (sumL < n) {
-        lengths.push(1);
-        sumL++;
-      }
-      lengths.sort(function (a, b) {
-        return b - a;
-      });
-      var targetSig = lengths.join(",");
-      var matches = [];
-      for (var p = 0; p < all.length; p++) {
-        if (cycleTypeKey(all[p]) === targetSig) matches.push(all[p]);
-      }
+      var matches = permutationsWithCycleLengths(n, entry[0]);
       if (nSamples === null || nSamples === undefined) {
         for (var m = 0; m < matches.length; m++) {
           generators.push(matches[m].slice());
@@ -406,7 +375,7 @@ window.CayleyPrepare = (function () {
         var used = {};
         var taken = 0;
         var guard2 = 0;
-        while (taken < nSamples && guard2 < matches.length * 50) {
+        while (taken < Math.min(nSamples, matches.length) && guard2 < matches.length * 50) {
           guard2++;
           var idx = (rng() * matches.length) | 0;
           var key = matches[idx].join(",");
@@ -471,6 +440,5 @@ window.CayleyPrepare = (function () {
     transposition: transposition,
     permutationFromCycles: permutationFromCycles,
     inversePerm: inversePerm,
-    cycleTypeKey: cycleTypeKey,
   };
 })();

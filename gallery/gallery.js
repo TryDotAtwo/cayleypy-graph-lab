@@ -8,9 +8,6 @@
   var DATA = window.__CAYLEY__ || { graphs: [] };
   var graphs = DATA.graphs || [];
   var RW_STORAGE_KEY = "cayley_rw_v1_";
-  /** Векторные графы с sessionStorage: rematerialize асинхронно после определения UI. */
-  var deferredVectorRematGraphs = [];
-
   function loadPersistedWalk(g) {
     if (!g || !g.id) return;
     try {
@@ -19,7 +16,7 @@
       var o = JSON.parse(raw);
       if (o && Array.isArray(o.start) && o.start.length) {
         g._saved_start_state = o.start;
-        if (o.rwLen != null && !isNaN(Number(o.rwLen))) g._rw_steps = Number(o.rwLen);
+        g._saved_return_moves = o.returnMoves;
       }
     } catch (e) {}
   }
@@ -28,12 +25,11 @@
     if (!g || !g.id || !g.start_state) return;
     if (!g.client_engine && !(g.kind === "vector" && g.generator_permutations)) return;
     try {
-      var rwEl = $("rwLen");
-      var rwLen = rwEl && !rwEl.hidden ? Number(rwEl.value) : 14;
       var st = g.start_state;
+      var path = knownSolution(g, st);
       sessionStorage.setItem(
         RW_STORAGE_KEY + g.id,
-        JSON.stringify({ start: st, rwLen: rwLen })
+        JSON.stringify({start: st, returnMoves: path?.slice(1).map(step => step.edge)})
       );
     } catch (e) {}
   }
@@ -45,7 +41,6 @@
   graphs.forEach(function (g) {
     if (g.client_engine && window.CayleyClient) {
       CayleyClient.materialize(g);
-      g._rw_steps = undefined;
     } else if (
       g.kind === "vector" &&
       g.generator_permutations &&
@@ -53,10 +48,13 @@
       g._saved_start_state &&
       window.CayleyClient
     ) {
-      setVectorStart(g, g._saved_start_state.slice());
-      deferredVectorRematGraphs.push(g);
+      if (g._saved_start_state.length === g.central_state.length) {
+        const restored = CayleyClient.storedReturnPath(g._saved_start_state, g.central_state,
+          g.generator_permutations, g.generator_names, g._saved_return_moves);
+        setStart(g, g._saved_start_state, restored);
+      }
       g._saved_start_state = undefined;
-      g._rw_steps = undefined;
+      g._saved_return_moves = undefined;
     }
   });
 
@@ -134,6 +132,26 @@
     return v && v.steps ? v.steps : [];
   }
 
+  function knownSolution(graph, start) {
+    const startKey = stateKeyLocal(start);
+    const goalKey = stateKeyLocal(graph.central_state);
+    if (startKey === goalKey) return [{state: start, edge: null}];
+    const paths = [graph.variants?.[0]?.steps, graph._known_return, graph._play_solution_cache];
+    for (const steps of paths) {
+      if (!steps?.length || stateKeyLocal(steps.at(-1).state) !== goalKey) continue;
+      const index = steps.findLastIndex(step => stateKeyLocal(step.state) === startKey);
+      if (index >= 0) return steps.slice(index);
+    }
+    return null;
+  }
+
+  function rememberReturn(graph, trace) {
+    const onward = knownSolution(graph, trace[0].state);
+    if (!onward) return;
+    const back = CayleyClient.reverseTrace(trace, graph.generator_permutations, graph.generator_names);
+    if (back) graph._known_return = back.concat(onward.slice(1));
+  }
+
   // Run the search asynchronously and ignore a result after newer user input.
   async function solutionStepsAsync(start, request) {
     if (request !== revision) return null;
@@ -145,16 +163,8 @@
     const goalKey = stateKeyLocal(goal);
     if (startKey === goalKey) return [{state: start, edge: null}];
 
-    const cached = graph._play_solution_cache;
-    if (cached?.key === startKey) return cached.steps;
-
-    let steps = null;
+    let steps = knownSolution(graph, start);
     let failure = "The search did not find a path to the goal.";
-    const recorded = currentVariant()?.steps;
-    if (recorded?.length && stateKeyLocal(recorded.at(-1).state) === goalKey) {
-      const index = recorded.findIndex(step => stateKeyLocal(step.state) === startKey);
-      if (index !== -1) steps = recorded.slice(index);
-    }
     if (!steps && graph.generator_permutations?.length) {
       try {
         const [result] = await CayleyClient.buildFourVariantsAsync(
@@ -180,7 +190,7 @@
       state: flattenStateVec(step.state),
       edge: index === 0 ? null : step.edge
     }));
-    graph._play_solution_cache = {key: startKey, steps: normalized};
+    graph._play_solution_cache = normalized;
     return normalized;
   }
 
@@ -324,6 +334,7 @@
     var next = CayleyClient.applyPerm(base, perm);
     var nm = (g.generator_names || [])[genIdx] || "g" + genIdx;
     generatorDemoSteps = [{ state: base, edge: null }, { state: next, edge: nm }];
+    rememberReturn(g, generatorDemoSteps);
     stepIdx = 1;
     animT = 0;
     animStartMs = Date.now();
@@ -381,7 +392,7 @@
     rail.appendChild(p4);
   }
 
-  /** WebGL / Three — только для кубов и pyraminx; плоские графы (pancake, …) — только p5 и SVG. */
+  // These models have a physical embedding for every catalog sticker and generator.
   function graphNeedsPuzzle3d(g) {
     if (!g) return false;
     var id = g.id || "";
@@ -481,6 +492,7 @@
     edgePill.textContent = stepIdx === 0 ? "Start" : "Move " + (e || "—");
     var current = activeGraph();
     if (row && current) $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + flattenStateVec(row.state).join(", "));
+    window.Puzzle3d?.refresh();
   }
 
   function showGraph() {
@@ -617,7 +629,6 @@
         animT = 0;
         animStartMs = Date.now();
         syncStepUi();
-        restartVisualization();
         playing = true;
         btnPlay.textContent = "Pause";
         beginPlaybackLoop();
@@ -649,13 +660,9 @@
   stepSlider.addEventListener("input", function () {
     cancelSearch();
     stopSweep();
-    var next = Number(stepSlider.value);
     stopPlayback();
-    if (next !== stepIdx) {
-      stepIdx = next;
-      animT = 0;
-      animStartMs = Date.now();
-    }
+    stepIdx = Number(stepSlider.value);
+    resetAnim();
     syncStepUi();
   });
 
@@ -686,6 +693,7 @@
       st = CayleyClient.applyPerm(st, perms[i]);
       steps.push({ state: st.slice(), edge: names[i] || "g" + i });
     }
+    rememberReturn(g, steps);
     generatorDemoSteps = steps;
     stepIdx = 0;
     animT = 0;
@@ -704,22 +712,11 @@
     }, tick);
   }
 
-  function setVectorStart(graph, state) {
+  function setStart(graph, state, path) {
     graph.start_state = state;
-    graph.variants = [{steps: [{state, edge: null}]}];
+    graph.steps = path || [{state, edge: null}];
+    graph.variants = [{steps: graph.steps}];
     graph._play_solution_cache = null;
-  }
-
-  async function rebuildVectorPath(graph) {
-    const start = graph.start_state;
-    const result = {...graph};
-    await CayleyClient.rematerializeVectorPuzzleAsync(result);
-    if (graph.start_state !== start) return;
-    graph.variants = result.variants;
-    graph.steps = result.steps;
-    graph.path_gen_ids = result.path_gen_ids;
-    graph.path_string = result.path_string;
-    if (activeGraph() === graph && !generatorDemoSteps) syncStepUi();
   }
 
   function finishFinalizeRandomWalkUi(g) {
@@ -739,25 +736,8 @@
     stepIdx = 0;
     resetAnim();
     stopPlayback();
-    if (g.client_engine) {
-      g._saved_start_state = finalState.slice();
-      CayleyClient.materialize(g);
-      g._saved_start_state = undefined;
-    } else {
-      setVectorStart(g, finalState);
-    }
+    setStart(g, finalState, knownSolution(g, finalState));
     finishFinalizeRandomWalkUi(g);
-
-    if (g.client_engine || g.kind !== "vector") return;
-    const request = revision;
-    setSolverStatus("Finding a path to the goal…", "search");
-    rebuildVectorPath(g).then(() => {
-      if (request === revision) setSolverStatus("", "idle");
-    }).catch(error => {
-      if (request !== revision) return;
-      setSolverStatus("", "idle");
-      showError("Could not recalculate the path: " + error.message);
-    });
   }
 
   function runRandomWalk() {
@@ -776,6 +756,7 @@
       seed,
       rwLen
     );
+    rememberReturn(g, trace);
     stopPlayback();
     stopSweep();
     generatorDemoSteps = trace;
@@ -801,8 +782,8 @@
     cancelSearch();
     stopPlayback();
     stopSweep();
-    graph._rw_steps = undefined;
     graph._play_solution_cache = null;
+    graph._known_return = null;
     CayleyClient.materialize(graph);
     generatorDemoSteps = null;
     stepIdx = 0;
@@ -855,17 +836,11 @@
     var center = flattenStateVec(g.central_state);
     if (!center.length) return;
 
-    if (g.client_engine) {
-      g._saved_start_state = center.slice();
-      CayleyClient.materialize(g);
-      g._saved_start_state = undefined;
-    } else if (g.kind === "vector" && g.generator_permutations && window.CayleyClient) {
-      // Reset is already at the goal. The runtime takes its zero-move branch.
-      g.start_state = center;
-      CayleyClient.rematerializeVectorPuzzle(g);
-    }
-
     generatorDemoSteps = [{ state: center.slice(), edge: null }];
+    if (g.generator_permutations?.length) {
+      setStart(g, center, generatorDemoSteps);
+      g._known_return = null;
+    }
 
     stepIdx = 0;
     animT = 1;
@@ -874,7 +849,6 @@
     syncStepUi();
     renderRail();
     syncToolbar();
-    restartVisualization();
     savePersistedWalk(g);
   }
 
@@ -889,144 +863,75 @@
     return a0 + d * t;
   }
 
-  /** Венгерские кольца: L / R / -L / -R — какой круг вращается. */
-  function parseHungarianRingEdge(edgeLabel) {
-    var s = String(edgeLabel || "")
-      .replace(/^генератор:\s*/i, "")
-      .trim();
-    if (s.indexOf("-L") >= 0) return "L";
-    if (s.indexOf("-R") >= 0) return "R";
-    if (s === "L") return "L";
-    if (s === "R") return "R";
-    return null;
-  }
-
   function drawHungarianRingsTheme(p, s0, s1, t, edgeLabel, g) {
+    var hr = g.hr_layout;
+    var layout = CayleyClient.layoutHungarianRings(
+      hr.left_size, hr.left_index, hr.right_size, hr.right_index, hr.full_size, p.width, p.height
+    );
+    var active = /^[LR]$|^-[LR]$/.test(edgeLabel) ? edgeLabel.slice(-1) : null;
+    var activeRing = layout.rings[active];
+    var accent = document.documentElement.dataset.theme === "dark" ? "#ff936e" : "#bc4226";
+    var beadRadius = Math.min(18, Math.max(10, Math.min(p.width, p.height) * 0.052));
+
+    for (var name of ["L", "R"]) {
+      var ring = layout.rings[name];
+      p.noFill();
+      p.stroke(name === active ? accent : diagramInk);
+      p.strokeWeight(name === active ? 3 : 2);
+      p.circle(ring.x, ring.y, ring.radius * 2);
+      p.noStroke();
+      p.fill(name === active ? accent : diagramInk);
+      p.textAlign(p.CENTER, p.CENTER);
+      p.textSize(13);
+      var side = name === "L" ? -1 : 1;
+      var other = name === "L" ? layout.rings.R : layout.rings.L;
+      var labelX = (ring.x + side * ring.radius + other.x + side * other.radius) / 2;
+      p.text(name, labelX, ring.y);
+    }
+
     s0 = flattenStateVec(s0);
     s1 = flattenStateVec(s1);
-    var hr = g.hr_layout;
-    if (!hr || !window.CayleyClient) {
-      drawRing(p, s0, s1, t, "two_rings", g);
-      return;
-    }
-
-    var lay = CayleyClient.layoutHungarianRings(
-      hr.left_size,
-      hr.left_index,
-      hr.right_size,
-      hr.right_index,
-      hr.full_size,
-      p.width,
-      p.height
-    );
-
-    var pos = lay.positions;
-    var cxL = p.width * 0.34;
-    var cxR = p.width * 0.66;
-    var cy = p.height * 0.52;
-    var R = Math.min(p.width, p.height) * 0.3;
-    var ringTurn = parseHungarianRingEdge(edgeLabel);
-
-    p.stroke(diagramInk);
-    p.noFill();
-    p.strokeWeight(2);
-    p.circle(cxL, cy, R * 2);
-    p.circle(cxR, cy, R * 2);
-    if (ringTurn === "L") {
-      p.stroke(94, 234, 212, 120 + 80 * t);
-      p.circle(cxL, cy, R * 2 + 6);
-    } else if (ringTurn === "R") {
-      p.stroke(94, 234, 212, 120 + 80 * t);
-      p.circle(cxR, cy, R * 2 + 6);
-    }
-
-    var n = hr.full_size;
-    for (var v = 0; v < n; v++) {
-      var i0 = indexOfVal(s0, v);
-      var i1 = indexOfVal(s1, v);
-      if (i0 < 0 || i1 < 0) continue;
-
-      var p0 = pos[i0] || { x: p.width * 0.5, y: p.height * 0.5 };
-      var p1 = pos[i1] || { x: p.width * 0.5, y: p.height * 0.5 };
-
-      var x;
-      var y;
-      if (i0 === i1) {
-        x = p0.x;
-        y = p0.y;
-      } else {
-        var cxU = cxL;
-        var cyU = cy;
-        if (ringTurn === "R") {
-          cxU = cxR;
-        } else if (ringTurn === "L") {
-          cxU = cxL;
-        } else {
-          var dLa = Math.hypot(p0.x - cxL, p0.y - cy) + Math.hypot(p1.x - cxL, p1.y - cy);
-          var dRa = Math.hypot(p0.x - cxR, p0.y - cy) + Math.hypot(p1.x - cxR, p1.y - cy);
-          cxU = dLa <= dRa ? cxL : cxR;
-        }
-        var r0 = Math.hypot(p0.x - cxU, p0.y - cyU);
-        var r1 = Math.hypot(p1.x - cxU, p1.y - cyU);
-        var rr = r0 + (r1 - r0) * t;
-        var ang0 = Math.atan2(p0.y - cyU, p0.x - cxU);
-        var ang1 = Math.atan2(p1.y - cyU, p1.x - cxU);
-        var ang = lerpAngleShortest(ang0, ang1, t);
-        x = cxU + rr * Math.cos(ang);
-        y = cyU + rr * Math.sin(ang);
+    for (var slot = 0; slot < s1.length; slot++) {
+      var bead = s1[slot];
+      var point = layout.positions[slot];
+      var x = point.x, y = point.y;
+      var prior = s0.indexOf(bead);
+      if (activeRing && t < 1 && prior >= 0 && prior !== slot) {
+        var start = layout.positions[prior];
+        var angle = Math.atan2(start.y - activeRing.y, start.x - activeRing.x);
+        // applyPerm gathers the next slot, so a forward generator moves the bead back one slot.
+        var direction = edgeLabel[0] === "-" ? 1 : -1;
+        angle += direction * t * 2 * Math.PI / activeRing.slots.length;
+        x = activeRing.x + activeRing.radius * Math.cos(angle);
+        y = activeRing.y + activeRing.radius * Math.sin(angle);
       }
-
-      var rad = 15;
-      p.fill(p.color(PAL[v % PAL.length]));
-      p.stroke(18, 22, 32);
-      p.strokeWeight(2);
-      p.circle(x, y, rad * 2);
+      p.fill(p.color(PAL[bead % PAL.length]));
+      p.stroke(45, 40, 52);
+      p.strokeWeight(1.6);
+      p.circle(x, y, beadRadius * 2);
       p.noStroke();
       p.fill(25);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(12);
-      p.text(String(v + 1), x, y);
+      p.textSize(Math.min(15, beadRadius));
+      p.text(String(bead + 1), x, y);
     }
-
-    p.fill(diagramInk);
-    p.textSize(10);
-    p.textAlign(p.LEFT, p.BOTTOM);
-    p.text(edgeLabel || "", 8, p.height - 6);
   }
 
-  function deltaSlotShortest(i0, i1, n) {
-    var d = i1 - i0;
-    d = ((d % n) + n) % n;
-    if (d > n / 2) d -= n;
-    return d;
+  function moveArc(from, to, progress, height) {
+    return Math.sign(from - to) * Math.sin(Math.PI * progress) * height;
   }
 
-  function lrxTrackX(i0, i1, n, pad, cw, t) {
-    if (i0 < 0 || i1 < 0) return pad;
-    var x0 = pad + i0 * cw;
-    var c1 = pad + i1 * cw;
-    var c2 = pad + (i1 - n) * cw;
-    var c3 = pad + (i1 + n) * cw;
-    var best = c1;
-    if (Math.abs(c2 - x0) < Math.abs(best - x0)) best = c2;
-    if (Math.abs(c3 - x0) < Math.abs(best - x0)) best = c3;
-    return x0 + (best - x0) * t;
-  }
-
-  /** LRX: горизонтальная дорожка; L — сдвиг по кольцу влево, R — вправо, X — края. */
   function drawLrxBand(p, s0, s1, t, edgeLabel) {
-    s0 = flattenStateVec(s0);
-    s1 = flattenStateVec(s1);
     var n = s0.length;
     if (n < 2) return;
-    var pad = 32;
-    var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
-    var y0 = p.height * 0.42;
-    var el = String(edgeLabel || "")
-      .replace(/^генератор:\s*/i, "")
-      .trim();
+    var pad = 24;
+    var cw = (p.width - 2 * pad) / (n - 1);
+    var diameter = Math.min(34, cw * 0.82);
+    var y0 = p.height * 0.5;
+    var rotation = ((edgeLabel === "L" || edgeLabel === "R") && n > 2) ||
+      (edgeLabel === "g1" && n > 3);
     p.stroke(diagramInk);
-    p.strokeWeight(3);
+    p.strokeWeight(2);
     p.line(pad - 8, y0, p.width - pad + 8, y0);
     p.noStroke();
     for (var slot = 0; slot < n; slot++) {
@@ -1034,43 +939,30 @@
       p.fill(diagramInk);
       p.textSize(9);
       p.textAlign(p.CENTER, p.TOP);
-      p.text(String(slot), sx, y0 + 22);
+      p.text(String(slot), sx, y0 + diameter / 2 + 7);
     }
     p.fill(diagramInk);
     p.textSize(10);
     p.textAlign(p.CENTER, p.TOP);
     p.text("Positions 0–" + (n - 1), p.width / 2, 8);
-    var isX = el === "X" || el.indexOf("X") === 0;
-    var beads = [];
-    var v;
-    for (v = 0; v < n; v++) {
+    for (var v = 0; v < n; v++) {
       var i0 = indexOfVal(s0, v);
       var i1 = indexOfVal(s1, v);
       if (i0 < 0 || i1 < 0) continue;
-      var x = lrxTrackX(i0, i1, n, pad, cw, t);
-      var y = y0 + (v - (n - 1) / 2) * 2.8;
-      if (isX && i0 !== i1 && (i0 === 0 || i0 === n - 1 || i1 === 0 || i1 === n - 1)) {
-        y += Math.sin(t * Math.PI) * 22;
-      } else if (!isX && i0 !== i1) {
-        var dir = deltaSlotShortest(i0, i1, n);
-        y += Math.sin(t * Math.PI) * 4 * (dir < 0 ? -1 : dir > 0 ? 1 : 0);
+      var x = pad + p.lerp(i0, i1, t) * cw;
+      var y = y0;
+      if (!rotation || Math.abs(i1 - i0) > 1) {
+        y += moveArc(i0, i1, t, diameter + 5);
       }
-      beads.push({ v: v, x: x, y: y });
-    }
-    beads.sort(function (a, b) {
-      return a.x - b.x || a.v - b.v;
-    });
-    for (v = 0; v < beads.length; v++) {
-      var b = beads[v];
-      p.fill(p.color(PAL[b.v % PAL.length]));
+      p.fill(p.color(PAL[v % PAL.length]));
       p.stroke(14, 18, 28);
-      p.strokeWeight(2);
-      p.circle(b.x, b.y, 34);
+      p.strokeWeight(1.5);
+      p.circle(x, y, diameter);
       p.noStroke();
       p.fill(25);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(14);
-      p.text(String(b.v + 1), b.x, b.y);
+      p.textSize(Math.min(14, diameter * 0.56));
+      p.text(String(v + 1), x, y);
     }
     p.fill(diagramInk);
     p.textSize(11);
@@ -1083,19 +975,20 @@
     var pad = 20;
     var gap = 6;
     var bw = (p.width - 2 * pad - gap * (n - 1)) / Math.max(n, 1);
-    var bh = Math.min(48, p.height * 0.35);
-    var baseY = p.height * 0.58;
+    var bh = Math.min(44, p.height * 0.26);
+    var baseY = (p.height - bh) / 2;
     p.fill(diagramInk);
     p.textSize(10);
     p.textAlign(p.CENTER, p.TOP);
     p.text("Exchange two blocks", p.width / 2, 8);
+    p.rectMode(p.CORNER);
     for (var v = 0; v < n; v++) {
       var i0 = indexOfVal(s0, v);
       var i1 = indexOfVal(s1, v);
       var x0 = pad + i0 * (bw + gap);
       var x1 = pad + i1 * (bw + gap);
       var x = x0 + (x1 - x0) * t;
-      var y = baseY + Math.sin((v + 1) * 0.4) * 4 * (1 - t);
+      var y = baseY + moveArc(i0, i1, t, bh + 5);
       p.fill(p.color(PAL[v % PAL.length]));
       p.stroke(45);
       p.strokeWeight(2);
@@ -1103,7 +996,7 @@
       p.noStroke();
       p.fill(16);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(16);
+      p.textSize(Math.min(16, bw * 0.65));
       p.text(String(v + 1), x + bw / 2, y + bh / 2);
     }
     p.fill(diagramInk);
@@ -1116,6 +1009,7 @@
     var n = s0.length;
     var pad = 24;
     var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
+    var diameter = Math.min(30, cw * 0.86);
     var yA = p.height * 0.36;
     var yB = p.height * 0.64;
     var helix = 14;
@@ -1138,13 +1032,13 @@
       var x = pad + xf * cw;
       var row = v % 2;
       var yBase = row === 0 ? yA : yB;
-      var ph = Math.sin(xf * 0.75) * helix * (row === 0 ? 1 : -1);
-      var y = yBase + ph;
+      var ph = Math.sin(xf * 0.9) * helix * (row === 0 ? 1 : -1);
+      var y = yBase + ph + moveArc(i0, i1, t, diameter * 0.7);
       p.fill(p.color(PAL[v % PAL.length]));
-      p.circle(x, y, 30);
+      p.circle(x, y, diameter);
       p.fill(20);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(13);
+      p.textSize(Math.min(13, diameter * 0.55));
       p.text(String(v + 1), x, y);
     }
     p.fill(diagramInk);
@@ -1182,7 +1076,7 @@
       return;
     }
     if (theme === "ring" || theme === "orbit" || theme === "two_rings") {
-      drawRing(p, s0, s1, t, theme, ag);
+      drawRing(p, s0, s1, t, theme, ag, edgeLabel);
       return;
     }
     if (theme === "deck") {
@@ -1190,7 +1084,7 @@
       return;
     }
     if (theme === "dice") {
-      drawTokensLerp(p, s0, s1, t, edgeLabel, { caption: "Fixed generators for this seed", gentle: true });
+      drawTokensLerp(p, s0, s1, t, edgeLabel, "Fixed generators for this seed");
       return;
     }
     drawTokensLerp(p, s0, s1, t, edgeLabel, null);
@@ -1205,6 +1099,8 @@
     var aMin = -Math.PI * 0.82;
     var aMax = -Math.PI * 0.18;
     var span = Math.max(n - 1, 1);
+    var w = Math.min(26, R * (aMax - aMin) / span * 0.8);
+    var h = Math.min(36, w * 1.45);
     p.fill(diagramInk);
     p.textSize(10);
     p.textAlign(p.CENTER, p.TOP);
@@ -1215,8 +1111,9 @@
       var ang0 = aMin + ((aMax - aMin) * i0) / span;
       var ang1 = aMin + ((aMax - aMin) * i1) / span;
       var ang = lerpAngleShortest(ang0, ang1, t);
-      var x = cx + R * Math.cos(ang);
-      var y = cy + R * Math.sin(ang);
+      var r = R + moveArc(i0, i1, t, h * 0.68);
+      var x = cx + r * Math.cos(ang);
+      var y = cy + r * Math.sin(ang);
       p.fill(p.color(PAL[v % PAL.length]));
       p.stroke(35);
       p.strokeWeight(1);
@@ -1224,12 +1121,12 @@
       p.push();
       p.translate(x, y);
       p.rotate(ang + Math.PI / 2);
-      p.rect(0, 0, 26, 36, 4);
+      p.rect(0, 0, w, h, 4);
       p.pop();
       p.noStroke();
       p.fill(20);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(12);
+      p.textSize(Math.min(12, w * 0.58));
       p.text(String(v + 1), x, y);
     }
     p.fill(diagramInk);
@@ -1238,29 +1135,28 @@
     p.text(edgeLabel || "", 8, p.height - 8);
   }
 
-  function drawTokensLerp(p, s0, s1, t, edgeLabel, opts) {
-    opts = opts || {};
+  function drawTokensLerp(p, s0, s1, t, edgeLabel, caption) {
     var n = s0.length;
     var pad = 24;
     var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
-    if (opts.caption) {
+    var diameter = Math.min(34, cw * 0.82);
+    if (caption) {
       p.fill(diagramInk);
       p.textSize(10);
       p.textAlign(p.CENTER, p.TOP);
-      p.text(opts.caption, p.width / 2, 8);
+      p.text(caption, p.width / 2, 8);
     }
     p.noStroke();
-    var wig = opts.gentle ? 2.5 : 6;
     for (var v = 0; v < n; v++) {
       var i0 = indexOfVal(s0, v);
       var i1 = indexOfVal(s1, v);
       var x = p.lerp(pad + i0 * cw, pad + i1 * cw, t);
-      var y = p.height / 2 + Math.sin((v + 1) * 0.7 + t * 2) * wig * (1 - t);
+      var y = p.height / 2 + moveArc(i0, i1, t, diameter + 4);
       p.fill(p.color(PAL[v % PAL.length]));
-      p.circle(x, y, 34);
+      p.circle(x, y, diameter);
       p.fill(20);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(14);
+      p.textSize(Math.min(14, diameter * 0.56));
       p.text(String(v + 1), x, y);
     }
     p.fill(diagramInk);
@@ -1275,6 +1171,7 @@
     var pad = 28;
     var cw = (p.width - 2 * pad) / Math.max(n - 1, 1);
     var y0 = p.height * 0.5;
+    var w = Math.min(cw * 0.72, 40);
     p.stroke(diagramInk);
     p.strokeWeight(2);
     p.line(pad - 6, y0 + 22, p.width - pad + 6, y0 + 22);
@@ -1289,11 +1186,7 @@
       var x0 = pad + i0 * cw;
       var x1 = pad + i1 * cw;
       var x = x0 + (x1 - x0) * t;
-      var y = y0;
-      if (i0 !== i1) {
-        y += Math.sin(t * Math.PI) * -28;
-      }
-      var w = Math.min(cw * 0.72, 40);
+      var y = y0 + moveArc(i0, i1, t, w + 4);
       p.fill(p.color(PAL[v % PAL.length]));
       p.stroke(45);
       p.strokeWeight(1.5);
@@ -1302,7 +1195,7 @@
       p.noStroke();
       p.fill(18);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(14);
+      p.textSize(Math.min(14, w * 0.58));
       p.text(String(v + 1), x, y);
     }
     p.fill(diagramInk);
@@ -1362,19 +1255,26 @@
     p.text(edgeLabel ? String(edgeLabel) : "", p.width / 2, baseY + 14);
   }
 
-  function drawRing(p, s0, s1, t, theme, graphRec) {
+  function drawRing(p, s0, s1, t, theme, graphRec, edgeLabel) {
     var n = s0.length;
     var cx = p.width / 2;
-    var cy = p.height / 2 + 10;
-    var R = Math.min(p.width, p.height) * 0.36;
+    var cy = p.height / 2 + 6;
+    var R = Math.min(p.width, p.height) * 0.32;
     var oval = graphRec && graphRec.id === "top_spin";
     var rx = oval ? R * 1.08 : R;
     var ry = oval ? R * 0.72 : R;
+    var diameter = Math.min(30, 1.55 * Math.min(rx, ry) * Math.sin(Math.PI / n));
+    var lift = Math.max(0, Math.min(diameter * 0.65, p.height - cy - ry - diameter / 2 - 5,
+      p.width / 2 - rx - diameter / 2 - 5));
+    var rotation = edgeLabel === "L" || edgeLabel === "R";
     p.stroke(diagramInk);
     p.noFill();
     p.strokeWeight(2);
     if (oval) {
       p.ellipse(cx, cy, rx * 2, ry * 2);
+      var spinEnd = -p.HALF_PI + (Math.min(4, n) - 1) / n * p.TWO_PI;
+      p.strokeWeight(4);
+      p.arc(cx, cy, 2 * (rx + 5), 2 * (ry + 5), -p.HALF_PI, spinEnd);
     } else {
       p.circle(cx, cy, R * 2);
       if (theme === "orbit") {
@@ -1393,14 +1293,15 @@
       var a1 = -p.HALF_PI + (i1 / n) * p.TWO_PI;
       var a = lerpAngleShortest(a0, a1, t);
       var ox = theme === "two_rings" && v >= n / 2 ? R * 0.35 : 0;
-      var x = cx + ox + rx * Math.cos(a);
-      var y = cy + ry * Math.sin(a);
+      var arc = rotation && n > 2 ? 0 : moveArc(i0, i1, t, lift);
+      var x = cx + ox + (rx + arc) * Math.cos(a);
+      var y = cy + (ry + arc) * Math.sin(a);
       p.fill(p.color(PAL[v % PAL.length]));
       p.noStroke();
-      p.circle(x, y, 30);
+      p.circle(x, y, diameter);
       p.fill(15);
       p.textAlign(p.CENTER, p.CENTER);
-      p.textSize(13);
+      p.textSize(Math.min(13, diameter * 0.55));
       p.text(String(v + 1), x, y);
     }
   }
@@ -1422,82 +1323,54 @@
     return out;
   }
 
-  function drawMatrixPanel(p, flat, ox, oy, cell) {
-    var rows = flat.length;
-    var cols = flat[0].length;
+  function drawMatrixPanel(p, rows, ox, oy, cell, before) {
+    p.rectMode(p.CORNER);
     p.textAlign(p.CENTER, p.CENTER);
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        var v = flat[r][c];
-        var g0 = 30 + ((v * 17) % 200);
-        p.fill(g0, g0 + 20, 50);
-        p.stroke(70);
-        p.rect(ox + c * cell, oy + r * cell, cell - 2, cell - 2, 6);
-        p.fill(255);
-        p.textSize(cell * 0.28);
-        p.text(String(v), ox + c * cell + cell / 2, oy + r * cell + cell / 2);
-      }
-    }
-  }
-
-  function drawMatrixPanelMorph(p, f0, f1, ox, oy, cell, t, ctx) {
-    var rows = f0.length;
-    var cols = f0[0].length;
-    p.textAlign(p.CENTER, p.CENTER);
-    var pulse = 0.5 + 0.5 * Math.sin((ctx && ctx.frameCount ? ctx.frameCount : 0) * 0.12);
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        var v0 = f0[r][c];
-        var v1 = f1[r][c];
-        var changed = v0 !== v1;
-        var v =
-          typeof v0 === "number" && typeof v1 === "number"
-            ? v0 + (v1 - v0) * t
-            : t < 1
-              ? v0
-              : v1;
-        if (changed) {
-          p.stroke(251, 191, 36, 90 + pulse * 100);
-          p.strokeWeight(2);
-        } else {
-          p.noStroke();
-        }
-        var g0 = 30 + ((Math.round(v) * 17) % 200);
-        p.fill(g0, g0 + 20, 50);
+    p.textSize(Math.min(20, cell * 0.42));
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < rows[r].length; c++) {
+        var v = rows[r][c];
+        var changed = before && before[r][c] !== v;
+        p.strokeWeight(changed ? 2 : 1);
+        p.stroke(changed ? "#f5bf61" : "#6c6584");
+        p.fill(changed ? "#463757" : "#303046");
         p.rect(ox + c * cell, oy + r * cell, cell - 2, cell - 2, 6);
         p.fill(255);
         p.noStroke();
-        p.textSize(cell * 0.28);
-        p.text(String(Math.round(v)), ox + c * cell + cell / 2, oy + r * cell + cell / 2);
+        p.text(String(v), ox + c * cell + cell / 2 - 1, oy + r * cell + cell / 2 - 1);
       }
     }
   }
 
-  function drawMatrixTheme(p, mat0, mat1, t, ctx) {
-    var pulse = 0.5 + 0.5 * Math.sin(ctx.frameCount * 0.08);
+  function drawMatrixTheme(p, mat0, mat1, edge) {
     var f0 = coerceMatrixRows(mat0);
     var f1 = coerceMatrixRows(mat1);
     var rows = f0.length;
     var cols = f0[0].length;
-    var gap = 12;
-    var labelH = 18;
-    var halfH = (p.height - labelH * 2 - gap) / 2;
-    var cell = Math.min((p.width - 24) / cols, halfH / Math.max(rows, 1), 44);
-    var ox = (p.width - cols * cell) / 2;
+    var gap = 46;
+    var cell = Math.min((p.width - gap - 24) / (2 * cols), (p.height - 60) / rows, 44);
+    var panelWidth = cols * cell;
+    var y = (p.height - rows * cell) / 2 + 8;
+    var left = (p.width - panelWidth) / 2;
+    var right = left;
+    if (edge) {
+      left = (p.width - gap) / 2 - panelWidth;
+      right = (p.width + gap) / 2;
+      drawMatrixPanel(p, f0, left, y, cell);
+    }
+    drawMatrixPanel(p, f1, right, y, cell, edge ? f0 : null);
     p.fill(diagramInk);
     p.noStroke();
-    p.textAlign(p.LEFT, p.TOP);
-    p.textSize(11);
-    p.text("Before", 8, 2);
-    p.textAlign(p.RIGHT, p.TOP);
-    p.text("After", p.width - 8, 2);
-    drawMatrixPanel(p, f0, ox, labelH + 4, cell);
-    var oy2 = labelH + 8 + rows * cell + gap;
-    drawMatrixPanelMorph(p, f0, f1, ox, oy2, cell, t, ctx);
-    p.fill(220, 200, 120, 140 + pulse * 40);
     p.textAlign(p.CENTER, p.CENTER);
-    p.textSize(16);
-    p.text("→", p.width / 2, labelH + 4 + rows * cell + gap * 0.35);
+    p.textSize(12);
+    if (edge) {
+      p.text("Before", left + panelWidth / 2, y - 15);
+      p.text("After", right + panelWidth / 2, y - 15);
+      p.textSize(20);
+      p.text("→", p.width / 2, y + rows * cell / 2);
+    } else {
+      p.text("Current matrix", right + panelWidth / 2, y - 15);
+    }
   }
 
   function canvasDims(host) {
@@ -1530,170 +1403,31 @@
     }
   }
 
-  function blendStickerVec(a, b, tEase) {
-    var n = Math.max(a.length, b.length);
-    var o = [];
-    for (var i = 0; i < n; i++) {
-      var va = a[i] != null ? Number(a[i]) : 0;
-      var vb = b[i] != null ? Number(b[i]) : va;
-      o.push(Math.round(va + (vb - va) * tEase));
-    }
-    return o;
-  }
-
-  function clipTriangle(p, x1, y1, x2, y2, x3, y3) {
-    var ctx = p.drawingContext;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
-    ctx.closePath();
-    ctx.clip();
-  }
-
-  /** Четыре грани тетраэдра (развёртка): центральный треугольник + три вокруг. По 9 стикеров на грань (3×3 в bbox, клип треугольником). */
-  function drawPyraminxTheme(p, raw0, raw1, tEase, ctx) {
-    var v0 = flattenStateVec(raw0);
-    var v1 = flattenStateVec(raw1);
-    var blended = blendStickerVec(v0, v1, tEase);
-    p.clear();
-    var pulse = 0.5 + 0.5 * Math.sin(ctx.frameCount * 0.1);
-    var w = p.width;
-    var h = p.height;
-    var cx = w * 0.5;
-    var cy = h * 0.52;
-    var R = Math.min(w, h) * 0.2;
-    var sqrt3 = Math.sqrt(3);
-    p.fill(diagramInk);
-    p.noStroke();
-    p.textAlign(p.CENTER, p.TOP);
-    p.textSize(11);
-    p.text("Pyraminx · unfolded faces", w / 2, 6);
-    var faces = [
-      { ox: 0, oy: R * 0.55, label: "0" },
-      { ox: -R * sqrt3 * 0.55, oy: -R * 0.28, label: "1" },
-      { ox: R * sqrt3 * 0.55, oy: -R * 0.28, label: "2" },
-      { ox: 0, oy: -R * 1.15, label: "3" },
-    ];
-    var f;
-    for (f = 0; f < 4; f++) {
-      var fx = cx + faces[f].ox;
-      var fy = cy + faces[f].oy;
-      var x1 = fx;
-      var y1 = fy - R;
-      var x2 = fx - (R * sqrt3) / 2;
-      var y2 = fy + R * 0.5;
-      var x3 = fx + (R * sqrt3) / 2;
-      var y3 = y2;
-      var slice = blended.slice(f * 9, (f + 1) * 9);
-      if (slice.length < 9) {
-        while (slice.length < 9) slice.push(0);
-      }
-      p.push();
-      clipTriangle(p, x1, y1, x2, y2, x3, y3);
-      var minX = Math.min(x1, x2, x3);
-      var minY = Math.min(y1, y2, y3);
-      var maxX = Math.max(x1, x2, x3);
-      var maxY = Math.max(y1, y2, y3);
-      drawFaceStickerGrid(p, slice, minX, minY, maxX - minX, maxY - minY, pulse);
-      p.pop();
-      p.stroke(80, 90, 110);
-      p.strokeWeight(2);
-      p.noFill();
-      p.triangle(x1, y1, x2, y2, x3, y3);
-    }
-  }
-
-  function drawFaceStickerGrid(p, slice, ox, oy, maxW, maxH, pulse) {
-    var len = slice.length;
-    if (!len) return;
-    var cols = Math.ceil(Math.sqrt(len));
-    var rows = Math.ceil(len / cols);
-    var cell = Math.min(maxW / cols, maxH / rows, 28);
+  function drawStickerPositions(p, before, current) {
+    var cols = current.length > 36 ? 9 : 8;
+    var rows = Math.ceil(current.length / cols);
+    var cell = Math.min(36, (p.width - 24) / cols, (p.height - 56) / rows);
+    var left = (p.width - cols * cell) / 2;
+    var top = (p.height - rows * cell) / 2 + 8;
     p.textAlign(p.CENTER, p.CENTER);
-    for (var i = 0; i < len; i++) {
-      var r = Math.floor(i / cols);
-      var c = i % cols;
-      var v = slice[i];
-      p.fill(36 + (v * 11) % 100, 48 + pulse * 20, 62 + (v * 7) % 40);
-      p.stroke(52);
-      p.strokeWeight(1);
-      p.rect(ox + c * cell, oy + r * cell, cell - 1.5, cell - 1.5, 5);
-      p.fill(235);
+    p.textSize(12);
+    p.noStroke();
+    p.fill(diagramInk);
+    p.text("Sticker positions", p.width / 2, top - 16);
+    p.rectMode(p.CORNER);
+    p.textSize(cell * 0.43);
+    for (var i = 0; i < current.length; i++) {
+      var x = left + (i % cols) * cell;
+      var y = top + Math.floor(i / cols) * cell;
+      var changed = current[i] !== before[i];
+      p.stroke(changed ? "#f5bf61" : "#6c6584");
+      p.strokeWeight(changed ? 2 : 1);
+      p.fill(changed ? "#463757" : "#303046");
+      p.rect(x, y, cell - 3, cell - 3, 4);
       p.noStroke();
-      p.textSize(Math.max(8, cell * 0.36));
-      p.text(String(v), ox + c * cell + cell / 2, oy + r * cell + cell / 2);
+      p.fill(255);
+      p.text(String(current[i]), x + (cell - 3) / 2, y + (cell - 3) / 2);
     }
-  }
-
-  function drawVectorGridBlock(p, vec, ox, oy, maxW, maxH, cols) {
-    var rows = Math.ceil(vec.length / cols);
-    var cell = Math.min(maxW / cols, maxH / Math.max(rows, 1), 22);
-    p.textAlign(p.CENTER, p.CENTER);
-    p.textSize(Math.max(9, cell * 0.42));
-    for (var i = 0; i < vec.length; i++) {
-      var r = Math.floor(i / cols);
-      var c = i % cols;
-      p.fill(40 + (vec[i] * 9) % 120, 50, 80);
-      p.stroke(60);
-      p.rect(ox + c * cell, oy + r * cell, cell - 1, cell - 1, 3);
-      p.fill(230);
-      p.text(String(vec[i]), ox + c * cell + cell / 2, oy + r * cell + cell / 2);
-    }
-    return cell;
-  }
-
-  function drawVectorGridBlockTween(p, vec0, vec1, ox, oy, maxW, maxH, cols, t, ctx) {
-    var n = Math.max(vec0.length, vec1.length);
-    var rows = Math.ceil(n / cols);
-    var cell = Math.min(maxW / cols, maxH / Math.max(rows, 1), 22);
-    var pulse = 0.5 + 0.5 * Math.sin((ctx && ctx.frameCount ? ctx.frameCount : 0) * 0.1);
-    p.textAlign(p.CENTER, p.CENTER);
-    p.textSize(Math.max(9, cell * 0.42));
-    for (var i = 0; i < n; i++) {
-      var va = vec0[i];
-      var vb = vec1[i];
-      var ch = va !== vb;
-      var v =
-        typeof va === "number" && typeof vb === "number"
-          ? va + (vb - va) * t
-          : t < 0.5
-            ? va
-            : vb;
-      var r = Math.floor(i / cols);
-      var c = i % cols;
-      if (ch) {
-        p.stroke(94, 234, 212, 70 + pulse * 100);
-        p.strokeWeight(2);
-      } else {
-        p.noStroke();
-      }
-      p.fill(40 + (Math.round(v) * 9) % 120, 50, 80);
-      p.rect(ox + c * cell, oy + r * cell, cell - 1, cell - 1, 3);
-      p.fill(230);
-      p.text(String(Math.round(v)), ox + c * cell + cell / 2, oy + r * cell + cell / 2);
-    }
-  }
-
-  function drawVectorTheme(p, vec0, vec1, t, ctx) {
-    var pulse = 0.5 + 0.5 * Math.sin(ctx.frameCount * 0.07);
-    var cols = 8;
-    var mid = 14;
-    var half = (p.width - mid) / 2;
-    var top = 22;
-    p.fill(diagramInk);
-    p.noStroke();
-    p.textAlign(p.LEFT, p.TOP);
-    p.textSize(11);
-    p.text("Before", 8, 4);
-    p.textAlign(p.RIGHT, p.TOP);
-    p.text("After", p.width - 8, 4);
-    drawVectorGridBlock(p, vec0, 6, top, half - 10, p.height - top - 8, cols);
-    drawVectorGridBlockTween(p, vec0, vec1, half + mid + 4, top, half - 10, p.height - top - 8, cols, t, ctx);
-    p.fill(220, 200, 120, 160 + pulse * 50);
-    p.textAlign(p.CENTER, p.CENTER);
-    p.textSize(20);
-    p.text("→", p.width / 2, top + (p.height - top) * 0.48);
   }
 
   function startSketch() {
@@ -1705,13 +1439,13 @@
       sizeObserver = new ResizeObserver(resizeViz);
       sizeObserver.observe(host);
     }
-    if (g && graphNeedsPuzzle3d(g) && window.Puzzle3d && typeof THREE !== "undefined") {
+    if (g && graphNeedsPuzzle3d(g) && window.Puzzle3d) {
       try {
         Puzzle3d.mount(host, {graphId: g.id, getState: getRubikTweenState});
         requestAnimationFrame(resizeViz);
         return;
       } catch (error) {
-        // The same sticker state stays available in 2D if WebGL is unavailable.
+        // Keep the labeled position visible when physical geometry is unavailable.
         Puzzle3d.dispose();
         host.replaceChildren();
       }
@@ -1756,40 +1490,16 @@
         } else if (k === "matrix") {
           var sm0 = stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state;
           var sm1 = steps[stepIdx].state;
-          drawMatrixTheme(p, sm0, sm1, tweenT, p);
-        } else if (k === "vector" && g2.id === "pyraminx") {
-          var sp0 = stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state;
-          var sp1 = steps[stepIdx].state;
-          drawPyraminxTheme(p, sp0, sp1, tweenT, p);
+          drawMatrixTheme(p, sm0, sm1, steps[stepIdx].edge);
         } else {
-          var sv0 = stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state;
-          var sv1 = steps[stepIdx].state;
-          drawVectorTheme(p, sv0, sv1, tweenT, p);
+          var sv0 = flattenStateVec(stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state);
+          var sv1 = flattenStateVec(steps[stepIdx].state);
+          drawStickerPositions(p, sv0, sv1);
         }
       };
     }, host);
     requestAnimationFrame(resizeViz);
   }
 
-  function kickDeferredVectorRemat() {
-    if (!deferredVectorRematGraphs.length || !window.CayleyClient || !CayleyClient.rematerializeVectorPuzzleAsync)
-      return;
-    var pending = deferredVectorRematGraphs.slice();
-    deferredVectorRematGraphs.length = 0;
-    const request = revision;
-    if (pending.includes(activeGraph())) setSolverStatus("Restoring the saved position…", "search");
-    for (const graph of pending) {
-      const isCurrentRequest = () => request === revision && activeGraph() === graph;
-      rebuildVectorPath(graph).then(() => {
-        if (isCurrentRequest()) setSolverStatus("", "idle");
-      }).catch(error => {
-        if (!isCurrentRequest()) return;
-        setSolverStatus("", "idle");
-        showError("Could not restore the path: " + error.message);
-      });
-    }
-  }
-
   showGraph();
-  kickDeferredVectorRemat();
 })();
