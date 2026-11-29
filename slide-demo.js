@@ -220,6 +220,10 @@
     const move=adjacent.get(word).find(m=>distance.get(m.word)<distance.get(word));
     if (move) pick(move.word);
   });
+  document.getElementById('slide-goal').addEventListener('click',()=>{
+    walk.stop();
+    commit(goal,true);
+  });
   reset.addEventListener('click',()=>{
     walk.stop();
     commit(initial,true);

@@ -60,6 +60,10 @@
   boardRoot.addEventListener("click", walk.stop, {capture: true});
   picker.addEventListener("change", () => pick(picker.value));
   step.addEventListener("click", () => pick(model.step(word)));
+  document.getElementById("hanoi-goal").addEventListener("click", () => {
+    walk.stop();
+    show(model.goal, model.goal);
+  });
   document.getElementById("hanoi-reset").addEventListener("click", () => {
     walk.stop();
     show(initial);

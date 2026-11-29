@@ -101,6 +101,9 @@ h1 em{color:var(--accent);letter-spacing:-.044em;font-size:1.14em;line-height:.9
 .community-links{flex-wrap:wrap;gap:18px}
 .action.light{background:#e5dafa;color:#242138}
 .action.light:hover{background:white}
+.action.community-guide{border:1px solid #a79dbb;color:#f4f2f9}
+.action.community-guide:hover{background:#ffffff17;border-color:#f4f2f9}
+.community-guide .icon{width:16px;height:16px}
 .community-links .text-link{color:#f4f2f9;text-decoration-color:#a7a7b5}
 .cat-art{display:grid;place-items:center;padding:12px}
 .cat-print{position:relative;background:#fff;max-width:350px;width:84%;padding:8px 8px 13px;transform:rotate(5deg);box-shadow:6px 9px 0 #181928}

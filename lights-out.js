@@ -153,6 +153,7 @@
     const next = neighbors(selected).find(state => distance[state] === distance[selected] - 1);
     if (next !== undefined) choose(next);
   });
+  panel.querySelector("#lights-goal").addEventListener("click", () => choose(0));
   panel.querySelector("#lights-reset").addEventListener("click", () => choose(initial));
   panel.addEventListener("puzzlehide", () => showPreview(null));
   render();

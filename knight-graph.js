@@ -9,6 +9,11 @@
   const key = point => point.join(",");
   const label = ([x, y]) => "abcdefgh"[x] + (y + 1);
   const onBoard = ([x, y]) => x >= 0 && y >= 0 && x < size && y < size;
+  // A closed tour can be rotated to start at any square without repeating it.
+  const closedTour = (
+    "a1 b3 a5 b7 d8 f7 h8 g6 f8 h7 g5 h3 g1 e2 c1 a2 b4 a6 b8 c6 a7 c8 e7 g8 h6 g4 h2 f1 g3 h1 f2 d1 " +
+    "b2 a4 c5 d7 e5 d3 e1 f3 h4 g2 f4 h5 f6 e4 d2 b1 c3 d5 b6 a8 c7 e6 g7 e8 d6 b5 a3 c4 e3 f5 d4 c2"
+  ).split(" ").map(([file, rank]) => ["abcdefgh".indexOf(file), Number(rank) - 1]);
 
   function add([x, y], [dx, dy]) {
     return [x + dx, y + dy];
@@ -154,6 +159,8 @@
     let previous = null;
     let preview = null;
     let clickedPointer = null;
+    let drag = null;
+    let tour = null;
 
     const board = document.createElement("div");
     board.className = "knight-board";
@@ -161,11 +168,16 @@
     board.setAttribute("aria-label", "Knight moves on an eight-by-eight chessboard");
     board.style.setProperty("--knight-cells", size);
 
-    const artwork = svg("svg", {viewBox: "0 0 " + size + " " + size, "aria-hidden": "true"});
+    const viewBox = "0 0 " + size + " " + size;
+    const artwork = svg("svg", {viewBox, "aria-hidden": "true"});
     const squareLayer = svg("g", {class: "knight-squares"});
     const origin = svg("rect", {class: "knight-origin", width: ".77", height: ".77", rx: ".13"});
-    artwork.append(squareLayer, origin);
-    board.append(artwork);
+    const tourPath = svg("polyline", {class: "knight-tour-path"});
+    const tourLabels = svg("g", {class: "knight-tour-labels"});
+    const numbering = svg("svg", {viewBox, class: "knight-tour-index", "aria-hidden": "true"});
+    artwork.append(squareLayer, origin, tourPath);
+    numbering.append(tourLabels);
+    board.append(artwork, numbering);
 
     const piece = document.createElement("span");
     piece.className = "knight-piece";
@@ -182,10 +194,10 @@
         choose(state());
       });
       element.addEventListener("pointerenter", event => {
-        if (event.pointerType !== "touch" && !clickedPointer) show(state());
+        if (event.pointerType !== "touch" && !clickedPointer && !drag) show(state());
       });
       element.addEventListener("pointermove", event => {
-        if (event.pointerType === "touch") return;
+        if (event.pointerType === "touch" || drag) return;
         if (clickedPointer?.[0] === event.clientX && clickedPointer?.[1] === event.clientY) return;
         clickedPointer = null;
         show(state());
@@ -216,10 +228,13 @@
     status.className = "knight-status";
     status.setAttribute("aria-live", "polite");
     const step = host.querySelector("#knight-step");
+    const goHome = host.querySelector("#knight-go");
+    const tourButton = host.querySelector("#knight-tour");
     const reset = host.querySelector("#knight-reset");
     const picker = host.querySelector("#knight-state");
     const walkButton = host.querySelector("#knight-walk");
     const walk = window.PuzzleWalk.mount(walkButton, () => {
+      clearTour();
       const legal = neighbors(current);
       commit(legal[Math.floor(Math.random() * legal.length)]);
     });
@@ -227,15 +242,68 @@
       const step = pathsToGoal.get(key(current)).parent;
       if (step) choose(step.state);
     });
+    goHome.addEventListener("click", () => choose(goal));
+    tourButton.addEventListener("click", () => {
+      if (tour && tour.timer !== null) {
+        stopTour();
+        updateStatus();
+      } else {
+        startTour();
+      }
+    });
     reset.addEventListener("click", () => {
       walk.stop();
+      clearTour();
       current = initial;
       previous = null;
       render();
     });
     picker.append(...squares.map(point => new Option(label(point), key(point))));
     picker.addEventListener("change", () => choose(picker.value.split(",").map(Number)));
-    host.addEventListener("puzzlehide", () => show(null));
+    host.addEventListener("puzzlehide", () => {
+      stopTour();
+      updateStatus();
+      show(null);
+    });
+
+    piece.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || drag) return;
+      walk.stop();
+      stopTour();
+      updateStatus();
+      show(null);
+      event.preventDefault();
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, moved: false};
+      piece.setPointerCapture(event.pointerId);
+    });
+    piece.addEventListener("pointermove", event => {
+      if (drag?.id !== event.pointerId) return;
+      if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+      drag.moved = true;
+      board.classList.add("is-dragging");
+      show(squareAt(event));
+    });
+    piece.addEventListener("pointerup", event => finishDrag(event, true));
+    piece.addEventListener("pointercancel", event => finishDrag(event, false));
+    piece.addEventListener("lostpointercapture", event => finishDrag(event, false));
+
+    function squareAt(event) {
+      const bounds = board.getBoundingClientRect();
+      const column = Math.floor(size * (event.clientX - bounds.left - board.clientLeft) / board.clientWidth);
+      const row = Math.floor(size * (event.clientY - bounds.top - board.clientTop) / board.clientHeight);
+      const state = [column, size - 1 - row];
+      return onBoard(state) ? state : null;
+    }
+
+    function finishDrag(event, drop) {
+      if (drag?.id !== event.pointerId) return;
+      const state = drop && drag.moved ? squareAt(event) : null;
+      drag = null;
+      board.classList.remove("is-dragging");
+      clickedPointer = event.pointerType === "touch" ? null : [event.clientX, event.clientY];
+      if (state && key(state) !== key(current)) choose(state);
+      else show(null);
+    }
 
     function square([x, y]) {
       return [x, size - 1 - y];
@@ -249,14 +317,89 @@
 
     function commit(next) {
       if (!onBoard(next)) return;
-      if (key(current) !== key(next)) previous = current;
+      if (key(current) !== key(next)) {
+        previous = neighbors(current).some(state => key(state) === key(next)) ? current : null;
+      }
       current = next;
       render();
     }
 
     function choose(next) {
       walk.stop();
+      clearTour();
       commit(next);
+    }
+
+    function revealBoard() {
+      const bounds = board.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const top = Math.max(viewportTop, document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0);
+      const bottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      if (bounds.top >= top && bounds.bottom <= bottom) return;
+      const gap = Math.max(0, (bottom - top - bounds.height) / 2);
+      window.scrollBy({top: bounds.top - top - gap, behavior: "instant"});
+    }
+
+    function startTour() {
+      walk.stop();
+      clearTour();
+      const start = closedTour.findIndex(state => key(state) === key(current));
+      const route = closedTour.slice(start).concat(closedTour.slice(0, start));
+      tour = {route, visited: 0, points: [], timer: null};
+      board.classList.add("has-tour");
+      revealBoard();
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        route.forEach(recordVisit);
+        commit(route.at(-1));
+      } else {
+        tour.timer = window.setInterval(advanceTour, 90);
+        tourButton.textContent = "Stop tour";
+        advanceTour();
+      }
+    }
+
+    function recordVisit(state) {
+      const [column, row] = square(state);
+      const cx = column + .5;
+      const cy = row + .5;
+      tour.points.push(cx + "," + cy);
+      tour.visited++;
+      const marker = svg("g", {
+        class: "knight-tour-label",
+        transform: "translate(" + cx + " " + cy + ")",
+        "data-position": key(state)
+      });
+      const number = svg("text", {"text-anchor": "middle", y: ".02", "dominant-baseline": "central"});
+      number.textContent = String(tour.visited);
+      const badge = svg("g", {class: "knight-tour-badge"});
+      badge.append(svg("circle", {r: ".27"}), number);
+      marker.append(badge);
+      tourLabels.append(marker);
+      tourPath.setAttribute("points", tour.points.join(" "));
+    }
+
+    function advanceTour() {
+      const state = tour.route[tour.visited];
+      recordVisit(state);
+      if (tour.visited === tour.route.length) stopTour();
+      commit(state);
+    }
+
+    function stopTour() {
+      if (!tour || tour.timer === null) return;
+      window.clearInterval(tour.timer);
+      tour.timer = null;
+      tourButton.textContent = "Tour all 64 squares";
+    }
+
+    function clearTour() {
+      if (!tour) return;
+      stopTour();
+      tour = null;
+      board.classList.remove("has-tour");
+      tourLabels.replaceChildren();
+      tourPath.removeAttribute("points");
     }
 
     function show(state) {
@@ -273,7 +416,6 @@
       }
       ghost.hidden = !preview;
       if (preview) place(ghost, preview);
-      piece.classList.toggle("is-previewing", Boolean(preview));
       if (preview) board.dataset.preview = key(preview);
       else delete board.dataset.preview;
       network.highlight(preview, previous);
@@ -294,6 +436,16 @@
       origin.setAttribute("y", oy + .115);
     }
 
+    function updateStatus() {
+      status.setAttribute("aria-live", tour && tour.timer !== null ? "off" : "polite");
+      if (tour) {
+        status.textContent = tour.visited === size * size ? "Tour complete · 64 squares" : tour.visited + " / 64 squares visited";
+        return;
+      }
+      const {distance} = pathsToGoal.get(key(current));
+      status.textContent = distance === 0 ? "At a1" : distance + (distance === 1 ? " move to a1" : " moves to a1");
+    }
+
     function render() {
       preview = null;
       place(piece, current);
@@ -307,9 +459,8 @@
         destination.dataset.position = key(target);
       }
       board.dataset.position = key(current);
-      const {distance} = pathsToGoal.get(key(current));
-      status.textContent = distance === 0 ? "At a1" : distance + (distance === 1 ? " move to a1" : " moves to a1");
-      step.disabled = distance === 0;
+      updateStatus();
+      step.disabled = goHome.disabled = key(current) === key(goal);
       network.update(current);
       picker.value = key(current);
       paintPreview();
