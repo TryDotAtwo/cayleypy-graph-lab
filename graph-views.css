@@ -112,7 +112,22 @@
   --lo-current-off:#a69da4; --lo-current-on:#895010;
 }
 :root[data-theme="dark"] .lights-node:not(.is-current) .node-led.on { fill: #f2bd64; }
-.lights-board { display: grid; place-items: center; container-type: inline-size; }
+.lights-board { position: relative; display: grid; place-items: center; container-type: inline-size; }
+.lights-board[data-preview]::after {
+  content: "Preview " attr(data-preview);
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border: 1px solid var(--views-rule);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  font: 600 11px/1.3 var(--mono);
+}
 .lights-tray {
   width: min(78%, clamp(126px, 57cqi, 200px));
   padding: clamp(7px, 3cqi, 13px);
