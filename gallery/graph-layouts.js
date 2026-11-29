@@ -98,6 +98,7 @@ window.GalleryGraphLayouts = (() => {
         caption: "Vertices follow the board squares. Height in 3D shows distance from a1."
       };
     }
+    if (graph.id === "rapaport_m2") return GalleryRapaportLayout.place(graph, model);
     if (graph.kind === "permutation") return GalleryPermutationLayouts.place(graph, model);
     if (graph.kind === "matrix") return GalleryMatrixLayouts.place(graph, model);
     return GalleryTwistyLayouts.place(graph, model);

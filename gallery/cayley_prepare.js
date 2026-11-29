@@ -31,6 +31,22 @@ window.CayleyPrepare = (function () {
     return perm;
   }
 
+  function rapaportM2(n) {
+    function matching(first) {
+      var perm = range(0, n);
+      for (var i = first; i + 1 < n; i += 2) {
+        perm[i] = i + 1;
+        perm[i + 1] = i;
+      }
+      return perm;
+    }
+    return {
+      generators: [transposition(n, 0, 1), matching(0), matching(1)],
+      names: ["(0,1)", "EvenDisjTrans", "OddDisjTrans"],
+      central: range(0, n)
+    };
+  }
+
   function permutationFromCycles(n, cycles) {
     var perm = range(0, n);
     for (var c = 0; c < cycles.length; c++) {
@@ -418,6 +434,7 @@ window.CayleyPrepare = (function () {
     if (name === "top_spin") return topSpin(n, kwargs.k !== undefined ? kwargs.k : 4);
     if (name === "all_transpositions") return allTranspositions(n);
     if (name === "coxeter") return coxeterGens(n);
+    if (name === "rapaport_m2") return rapaportM2(n);
     if (name === "full_reversals") return fullReversals(n);
     if (name === "block_interchange") return blockInterchange(n);
     if (name === "transposons") return transposons(n);

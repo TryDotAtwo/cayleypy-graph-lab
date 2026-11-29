@@ -985,6 +985,8 @@ window.CayleyClient = (function () {
       // Reproduce this browser draw exactly, independently of Python's RNG.
       factory = "CayleyGraphDef.create(\n    generators=" + JSON.stringify(gens) +
         ",\n    generator_names=" + JSON.stringify(names) + "\n)";
+    } else if (g.id === "rapaport_m2") {
+      factory = "PermutationGroups.rapaport_m2(n=" + n + ")";
     } else if (g.id === "top_spin") {
       factory = "PermutationGroups.top_spin(n=" + n + ", k=" + Math.min(4, n) + ")";
     } else {

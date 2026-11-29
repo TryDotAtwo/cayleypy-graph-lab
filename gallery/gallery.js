@@ -280,7 +280,7 @@
   const walkLength = $("rwLen");
   const categories = [
     ["Puzzles", ["pancake", "top_spin", "hungarian_rings", "rubik_222", "rubik_333", "pyraminx", "mini_pyramorphix", "hanoi", "knight", "sliding_tiles", "lights_out"]],
-    ["Rearrangements", ["coxeter", "all_transpositions", "full_reversals", "transposons", "block_interchange", "conjugacy_class", "rand_generators"]],
+    ["Rearrangements", ["coxeter", "all_transpositions", "rapaport_m2", "full_reversals", "transposons", "block_interchange", "conjugacy_class", "rand_generators"]],
     ["Cycles & rotations", ["lrx", "lx", "larx", "prefix_cycles", "down_cycles", "consecutive_k_cycles", "increasing_k_cycles", "01i", "all_cycles"]],
     ["Matrix groups", ["heisenberg", "sl_fundamental"]]
   ];
@@ -572,7 +572,8 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "gen-hit-btn";
-      btn.textContent = name;
+      btn.textContent = g.visual?.moveLabels?.[idx] ?? name;
+      if (btn.textContent !== name) btn.title = name;
       btn.dataset.generator = String(idx);
       btn.addEventListener("click", () => applySingleGenerator(idx));
       btn.addEventListener("pointerenter", () => previewGenerator(idx));
@@ -1140,7 +1141,9 @@
   if (btnResetState) btnResetState.addEventListener("click", resetGraphState);
 
   function drawPermTheme(p, theme, before, current, progress, edge, preview) {
-    window.CayleyPermutationDiagrams.draw(p, activeGraph(), before, current, progress, edge, preview);
+    const graph = activeGraph();
+    const diagram = graph.id === "rapaport_m2" ? window.CayleyRapaportDiagram : window.CayleyPermutationDiagrams;
+    diagram.draw(p, graph, before, current, progress, edge, preview);
   }
 
   function coerceMatrixRows(mat) {

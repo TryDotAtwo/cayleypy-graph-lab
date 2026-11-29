@@ -243,9 +243,9 @@ window.GalleryOverview = (() => {
       paintGuides();
       const opacity = projection === "3d" ? [.28, .6, 1] : [1];
       const groups = opacity.map(() => ({links: new Path2D(), tree: new Path2D(), arrows: new Path2D(), dots: new Path2D()}));
-      const diskEdges = new Map();
-      const diskCrossEdges = new Map();
-      const edgeColor = graph.puzzle?.edgeColor;
+      const coloredEdges = new Map();
+      const faintColoredEdges = new Map();
+      const edgeColor = placement.edgeColor ?? graph.puzzle?.edgeColor;
       const denseHanoi = graph.id === "hanoi" && graph.ui.k > 3 && points.length > 700;
       const dark = document.documentElement.dataset.theme === "dark";
       const groupAt = z => groups.length === 1 ? groups[0] : groups[z < -.2 ? 0 : z > .2 ? 2 : 1];
@@ -255,7 +255,7 @@ window.GalleryOverview = (() => {
         const group = groupAt((a.z + b.z) / 2);
         const color = edgeColor?.(model.nodes[source].state, model.nodes[target].state, dark);
         if (color) {
-          const paths = denseHanoi && !primary ? diskCrossEdges : diskEdges;
+          const paths = denseHanoi && !primary ? faintColoredEdges : coloredEdges;
           if (!paths.has(color)) paths.set(color, new Path2D());
           segment(paths.get(color), a, b);
         } else segment(primary ? group.tree : group.links, a, b);
@@ -276,12 +276,12 @@ window.GalleryOverview = (() => {
       const linkOpacity = points.length > 700 ? .24 : points.length > 230 ? .45 : 1;
       const treeOpacity = points.length > 700 ? .55 : points.length > 230 ? .68 : 1;
       background.lineWidth = points.length > 230 ? .65 : 1;
-      for (const [color, path] of diskCrossEdges) {
+      for (const [color, path] of faintColoredEdges) {
         background.globalAlpha = linkOpacity * .48;
         background.strokeStyle = color;
         background.stroke(path);
       }
-      for (const [color, path] of diskEdges) {
+      for (const [color, path] of coloredEdges) {
         background.globalAlpha = treeOpacity;
         background.strokeStyle = color;
         background.stroke(path);
@@ -430,7 +430,8 @@ window.GalleryOverview = (() => {
         const {state, depth, generator} = model.nodes[next];
         const label = next === goalId ? "Goal" : graph.kind === "permutation" && state.length <= 8 ?
           state.map(value => value + 1).join("") : `State ${next + 1}`;
-        const move = depth === 1 ? graph.generator_names[generator] : "";
+        const moveLabel = graph.visual?.moveLabels?.[generator] ?? graph.generator_names[generator];
+        const move = depth === 1 ? moveLabel : "";
         note.textContent = `${move ? move + " · " : ""}${label} · ${depth} ${depth === 1 ? "move" : "moves"} from here`;
       } else {
         note.textContent = projection === "3d" ? (touch.matches ? "Drag to rotate · tap to move" : "Drag to rotate · click to move") :
@@ -466,7 +467,7 @@ window.GalleryOverview = (() => {
     function showDistance() {
       if (!fullModel) return;
       const initialDepth = graph.puzzle || (fullModel.complete && fullModel.nodes.length <= 120) ?
-        fullModel.depthReached : 1;
+        fullModel.depthReached : (placement.initialDepth ?? 1);
       const distance = Math.min(requestedDepth ?? initialDepth, fullModel.depthReached);
       focus(0);
       model = visibleLayer(fullModel, distance);

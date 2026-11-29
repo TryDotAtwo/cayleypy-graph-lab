@@ -67,6 +67,10 @@ window.ExhibitMoves = (() => {
       const perm = graph.generator_permutations[id];
       const positions = perm.flatMap((source, target) => source === target ? [] : [target]);
       if (positions.length === 2) return `Swap slots ${positions[0]} and ${positions[1]}.`;
+      if (graph.id === 'rapaport_m2') {
+        const pairs = perm.flatMap((source, target) => target < source ? [`(${target}, ${source})`] : []);
+        return `Swap pairs ${pairs.join(', ')} simultaneously.`;
+      }
       if (positions.length === 0) return 'The position stays the same.';
       if (positions.length === perm.length) return 'Move every token.';
       if (positions.length <= 4) return `Move slots ${positions.join(', ')}.`;
