@@ -134,6 +134,7 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:1500px){.hero{min-height:640px}}
 @media(max-width:950px){
   :root{--gutter:clamp(22px,3.8vw,36px)}
+  .desktop-nav{gap:14px}
   .hero{grid-template-columns:.92fr 1.08fr;gap:25px}
   h1{font-size:clamp(58px,8.1vw,77px)}
   .pitch>p{font-size:17px}
@@ -143,7 +144,7 @@ body:has(dialog[open]){overflow:hidden}
   .community-panel{grid-template-columns:1.25fr .75fr}
   .cat-print{width:100%}
 }
-@media(max-width:720px){
+@media(max-width:840px){
   html{scroll-padding-top:75px}
   .topbar{height:60px}
   .topbar-in{display:flex;justify-content:space-between}
@@ -156,6 +157,8 @@ body:has(dialog[open]){overflow:hidden}
   .theme-toggle{width:42px;height:42px}
   .theme-options button{min-height:44px}
   #project-menu{display:grid;top:calc(100% + 1px);right:var(--gutter);width:min(200px,80vw);max-height:calc(100dvh - 75px);padding:6px}
+}
+@media(max-width:720px){
   .hero{grid-template-columns:minmax(0,1fr);gap:28px;padding-block:34px 33px}
   .pitch{padding:0}
   h1{font-size:clamp(61px,12vw,88px);line-height:.94}

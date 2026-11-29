@@ -32,7 +32,16 @@
 }
 .gallery-workspace :is(select,input) { font: inherit; }
 .gallery-workspace input[type="range"] { min-width: 0; accent-color: var(--gallery-violet); cursor: pointer; }
-.gallery-lab { container: gallery-card / inline-size; min-width: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); overflow: hidden; }
+.gallery-lab {
+  container: gallery-card / inline-size;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  overflow: hidden;
+  /* Switching examples rearranges controls inside the card. */
+  overflow-anchor: none;
+}
 .gallery-families {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
