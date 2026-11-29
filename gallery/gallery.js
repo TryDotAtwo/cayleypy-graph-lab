@@ -235,7 +235,6 @@
 
   var analogyBox = $("analogyBox");
   var rail = $("rail");
-  var graphList = $("graphList");
   var stepSlider = $("stepSlider");
   var stepCap = $("stepCap");
   var edgePill = $("edgePill");
@@ -243,7 +242,6 @@
   const btnRandomWalk = $("btnRandomWalk");
   const walkMode = $("walkMode");
   const walkLength = $("rwLen");
-  var graphFilter = $("graphFilter");
   const categories = [
     ["Puzzles", ["pancake", "top_spin", "hungarian_rings", "rubik_222", "rubik_333", "pyraminx", "mini_pyramorphix"]],
     ["Rearrangements", ["coxeter", "all_transpositions", "full_reversals", "transposons", "block_interchange", "conjugacy_class", "rand_generators"]],
@@ -251,8 +249,8 @@
     ["Matrix groups", ["heisenberg", "sl_fundamental"]]
   ];
   const byId = new Map(graphs.map((graph, index) => [graph.id, index]));
-  const groupNodes = [];
-  const catalogOrder = [];
+  const familyByGraphIndex = new Map();
+  let activeFamily = null;
   let moveButtons = [];
   let moveDetail;
   let previewMove = -1;
@@ -263,76 +261,39 @@
   const overview = GalleryOverview.create($("galleryOverview"), selectOverviewPosition, previewOverviewPosition);
   let visualizationMounted = false;
 
-  function syncGraphList() {
-    graphList.querySelectorAll(".graph-item").forEach(function (btn) {
-      var on = Number(btn.dataset.index) === gi;
-      btn.classList.toggle("is-active", on);
-      if (on) btn.setAttribute("aria-current", "true");
-      else btn.removeAttribute("aria-current");
-    });
-    var activeBtn = graphList.querySelector(".graph-item.is-active");
-    if (activeBtn && !activeBtn.parentElement.hidden && graphList.clientHeight) {
-      var itemBox = activeBtn.getBoundingClientRect();
-      var listBox = graphList.getBoundingClientRect();
-      if (itemBox.bottom > listBox.bottom) graphList.scrollTop += itemBox.bottom - listBox.bottom;
-      if (itemBox.top < listBox.top) graphList.scrollTop += itemBox.top - listBox.top;
+  function syncGraphNavigation() {
+    const family = familyByGraphIndex.get(gi);
+    if (family !== activeFamily) {
+      activeFamily?.button.setAttribute("aria-pressed", "false");
+      family.button.setAttribute("aria-pressed", "true");
+      graphPicker.replaceChildren(...family.indices.map(index => {
+        const graph = graphs[index];
+        return new Option(graph.title, graph.id);
+      }));
+      $("btnPrev").disabled = $("btnNext").disabled = family.indices.length < 2;
+      activeFamily = family;
     }
+    family.selected = gi;
     graphPicker.value = activeGraph().id;
   }
 
   const assigned = new Set(categories.flatMap(([, ids]) => ids));
   const other = graphs.filter(graph => !assigned.has(graph.id));
   if (other.length) categories.push(["Other graphs", other.map(graph => graph.id)]);
-  graphPicker.replaceChildren();
   for (const [category, ids] of categories) {
-    const group = document.createElement("li");
-    group.className = "graph-group";
-    const title = document.createElement("span");
-    title.className = "graph-group-title";
-    title.textContent = category;
-    const list = document.createElement("ul");
-    const options = document.createElement("optgroup");
-    options.label = category;
-    const entries = [];
-    for (const id of ids) {
-      const index = byId.get(id);
-      if (index === undefined) continue;
-      const graph = graphs[index];
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "graph-item";
-      button.dataset.index = String(index);
-      button.dataset.graphId = id;
-      button.textContent = graph.title;
-      button.addEventListener("click", () => selectGraph(index));
-      item.append(button);
-      list.append(item);
-      options.append(new Option(graph.title, id));
-      catalogOrder.push(index);
-      entries.push({item, search: [graph.title, graph.id, category, graph.blurb].join(" ").toLowerCase()});
-    }
-    group.append(title, list);
-    graphList.append(group);
-    graphPicker.append(options);
-    groupNodes.push({group, entries});
+    const indices = ids.map(id => byId.get(id)).filter(index => index !== undefined);
+    if (!indices.length) continue;
+    const button = document.createElement("button");
+    const family = {button, indices, selected: indices[0]};
+    button.type = "button";
+    button.className = "gallery-family";
+    button.textContent = category;
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => selectGraph(family.selected));
+    $("graphFamilies").append(button);
+    for (const index of indices) familyByGraphIndex.set(index, family);
   }
 
-  graphFilter.addEventListener("input", () => {
-    const tokens = graphFilter.value.toLowerCase().trim().split(/\s+/);
-    let total = 0;
-    for (const {group, entries} of groupNodes) {
-      let matches = 0;
-      for (const {item, search} of entries) {
-        item.hidden = !tokens.every(token => search.includes(token));
-        if (!item.hidden) matches++;
-      }
-      group.hidden = matches === 0;
-      total += matches;
-    }
-    $("catalogCount").textContent = total + (total === 1 ? " graph" : " graphs");
-    $("graphEmpty").hidden = total !== 0;
-  });
   graphPicker.addEventListener("change", function () {
     selectGraph(byId.get(graphPicker.value));
   });
@@ -353,13 +314,9 @@
   }
 
   function selectAdjacent(offset) {
-    const catalog = graphFilter.value.trim() && graphFilter.offsetWidth
-      ? catalogOrder.filter(index => !graphList.querySelector(`[data-index="${index}"]`).parentElement.hidden)
-      : catalogOrder;
-    if (!catalog.length) return;
-    const current = catalog.indexOf(gi);
-    const next = current < 0 ? (offset > 0 ? 0 : catalog.length - 1) : (current + offset + catalog.length) % catalog.length;
-    selectGraph(catalog[next]);
+    const {indices} = activeFamily;
+    const current = indices.indexOf(gi);
+    selectGraph(indices[(current + offset + indices.length) % indices.length]);
   }
 
   function setView(next, writeUrl = true) {
@@ -405,10 +362,15 @@
   function updateGraphHeading() {
     const graph = activeGraph();
     $("currentGraphTitle").textContent = graph.title;
-    analogyBox.textContent = graph.visual?.hook || graph.blurb || "";
+    const intro = graph.visual?.hook?.trim() || "";
+    const blurb = graph.blurb?.trim() || "";
+    const details = blurb === intro ? "" : blurb;
+    analogyBox.textContent = intro;
+    analogyBox.hidden = !intro;
     const fact = $("graphFact");
-    fact.textContent = graph.blurb || "";
-    fact.hidden = !graph.blurb || fact.textContent === analogyBox.textContent;
+    fact.textContent = details;
+    fact.hidden = !details;
+    $("galleryAbout").hidden = !intro && !details;
   }
 
   function beginPlaybackLoop() {
@@ -672,7 +634,7 @@
       g._play_solution_cache = null;
     }
 
-    syncGraphList();
+    syncGraphNavigation();
     stepIdx = 0;
     resetAnim();
     stopPlayback();

@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
   <link rel="stylesheet" href="knight-graph.css?v=7">
-  <link rel="stylesheet" href="gallery/gallery.css?v=laptop-1">
+  <link rel="stylesheet" href="gallery/gallery.css?v=families-1">
   <link rel="stylesheet" href="gallery/overview.css?v=next-layer-1">
 </head>
 <body>
@@ -324,25 +324,18 @@
     <section id="gallery" class="home-gallery" aria-labelledby="gallery-title">
       <div class="frame gallery-intro">
         <h2 id="gallery-title">Graph gallery<span>.</span></h2>
-        <p>Explore one move at a time or see how hundreds of positions connect.</p>
       </div>
       <div class="gallery-workspace frame">
-        <aside class="gallery-catalog" aria-label="Choose a graph">
-          <div class="catalog-heading"><label for="graphFilter">Browse examples</label><span id="catalogCount">25 graphs</span></div>
-          <label class="catalog-search"><span aria-hidden="true">⌕</span><input id="graphFilter" type="search" placeholder="Find a graph" autocomplete="off" aria-label="Find a graph"></label>
-          <ul id="graphList" class="graph-list"></ul>
-          <p class="catalog-empty" id="graphEmpty" hidden>No matching graphs.</p>
-          <div class="catalog-nav">
-            <button type="button" id="btnPrev" aria-label="Previous graph">←</button>
-            <select id="graphPicker" aria-label="Choose a graph"><option value="pancake">Pancake graph</option></select>
-            <button type="button" id="btnNext" aria-label="Next graph">→</button>
-          </div>
-        </aside>
         <div class="gallery-lab">
+          <div class="gallery-families" id="graphFamilies" role="group" aria-label="Graph families"></div>
           <header class="gallery-current">
-            <div>
-              <h3 id="currentGraphTitle">Pancake graph</h3>
-              <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
+            <div class="gallery-selection">
+              <h3 id="currentGraphTitle" class="sr">Pancake graph</h3>
+              <div class="gallery-picker">
+                <button type="button" id="btnPrev" aria-label="Previous graph in this family">←</button>
+                <select id="graphPicker" aria-label="Choose a graph in this family"><option value="pancake">Pancake graph</option></select>
+                <button type="button" id="btnNext" aria-label="Next graph in this family">→</button>
+              </div>
             </div>
             <div class="gallery-view-controls">
               <div class="gallery-views" role="group" aria-label="Gallery view">
@@ -393,8 +386,12 @@
               <p id="mainError" class="main-error" hidden role="alert"></p>
             </div>
           </div>
-          <p id="graphFact" class="gallery-fact" hidden></p>
           <div class="gallery-utilities" id="galleryUtilities">
+            <details class="gallery-settings gallery-about" id="galleryAbout" hidden>
+              <summary>About this graph</summary>
+              <p class="gallery-fact" id="analogyBox"></p>
+              <p class="gallery-fact" id="graphFact"></p>
+            </details>
             <details class="gallery-settings" id="toolbar">
               <summary>Animation &amp; parameters</summary>
               <div class="gallery-fields">
@@ -504,8 +501,8 @@
   <script defer src="gallery/state-thumbnails.js?v=1"></script>
   <script defer src="gallery/permutation-diagrams.js?v=state-preview-1"></script>
   <script defer src="gallery/overview-model.js?v=next-layer-1"></script>
-  <script defer src="gallery/overview-3d.js?v=1"></script>
-  <script defer src="gallery/overview.js?v=next-layer-1"></script>
-  <script defer src="gallery/gallery.js?v=puzzle-graph-1"></script>
+  <script defer src="gallery/overview-3d.js?v=round-1"></script>
+  <script defer src="gallery/overview.js?v=round-1"></script>
+  <script defer src="gallery/gallery.js?v=families-1"></script>
 </body>
 </html>

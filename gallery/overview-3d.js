@@ -41,7 +41,8 @@ window.GalleryOverview3d = (() => {
 
   function project(layout, width, height, yaw, pitch) {
     const center = {x: width / 2, y: height / 2};
-    const scale = Math.min(width, height) / 2 - 12;
+    // Perspective enlarges the silhouette of the unit sphere beyond its equatorial section.
+    const scale = (Math.min(width, height) / 2 - 12) * Math.sqrt(1 - 1 / CAMERA_DISTANCE ** 2);
     const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
     function point({x, y, z}) {
       const across = x * cy + z * sy;

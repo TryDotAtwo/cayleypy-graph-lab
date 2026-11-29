@@ -15,8 +15,7 @@ window.GalleryOverview = (() => {
     const rings = Array.from({length: depth + 1}, () => []);
     for (const node of model.nodes) rings[node.depth].push(node);
     const center = {x: width / 2, y: height / 2, angle: -Math.PI / 2};
-    const ratio = Math.max(1, Math.min(sparse ? 1.65 : 1.32, width / height));
-    const radius = Math.min(width / ratio, height) / 2 - (sparse ? 23 : 12);
+    const radius = Math.max(1, Math.min(width, height) / 2 - (sparse ? 23 : 12));
     const points = [center];
     const boundaries = [0];
     const total = model.nodes.length - 1;
@@ -56,10 +55,10 @@ window.GalleryOverview = (() => {
       ring.forEach((node, i) => {
         const {radius: r, angle} = slots[i];
         const theta = angle + offset;
-        points[node.id] = {angle: (theta + TAU) % TAU, x: center.x + r * ratio * Math.cos(theta), y: center.y + r * Math.sin(theta)};
+        points[node.id] = {angle: (theta + TAU) % TAU, x: center.x + r * Math.cos(theta), y: center.y + r * Math.sin(theta)};
       });
     }
-    return {points, center, ratio, boundaries};
+    return {points, center, boundaries};
   }
 
   function dot(path, point, radius) {
@@ -213,7 +212,7 @@ window.GalleryOverview = (() => {
     }
 
     function paintGuides() {
-      const {center, boundaries, ratio = 1, guides} = geometry;
+      const {center, boundaries, guides} = geometry;
       background.fillStyle = colors.band;
       background.strokeStyle = colors.ring;
       background.lineWidth = .8;
@@ -221,10 +220,10 @@ window.GalleryOverview = (() => {
         if (!boundaries[i]) continue;
         const ring = new Path2D();
         const radius = boundaries[i];
-        ring.ellipse(center.x, center.y, radius * ratio, radius, 0, 0, TAU);
+        dot(ring, center, radius);
         if (guides ? i === boundaries.length - 1 : i % 2 !== 0) {
           const inner = boundaries[i - 1];
-          if (inner && !guides) ring.ellipse(center.x, center.y, inner * ratio, inner, 0, 0, TAU);
+          if (inner && !guides) dot(ring, center, inner);
           background.fill(ring, "evenodd");
         }
         background.stroke(ring);
@@ -379,7 +378,7 @@ window.GalleryOverview = (() => {
     }
 
     function resize() {
-      const width = canvas.clientWidth, height = canvas.clientHeight;
+      const {width, height} = canvas.getBoundingClientRect();
       if (!model || !ctx || !background || Math.min(width, height) < 30) return;
       baseWidth = width;
       baseHeight = height;
@@ -387,8 +386,9 @@ window.GalleryOverview = (() => {
       const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
       if (canvas.width !== pixelWidth || layer.width !== pixelWidth) canvas.width = layer.width = pixelWidth;
       if (canvas.height !== pixelHeight || layer.height !== pixelHeight) canvas.height = layer.height = pixelHeight;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      background.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const sx = pixelWidth / width, sy = pixelHeight / height;
+      ctx.setTransform(sx, 0, 0, sy, 0, 0);
+      background.setTransform(sx, 0, 0, sy, 0, 0);
       if (projection === "3d") projectSpatial();
       else geometry = layout(model, width, height);
       paintBase();
