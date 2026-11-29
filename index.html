@@ -18,14 +18,13 @@
   <link rel="stylesheet" href="style.css?v=theme-fit">
   <link rel="stylesheet" href="lab-modes.css?v=knight-1">
   <link rel="stylesheet" href="project-guide.css?v=theme">
-  <link rel="stylesheet" href="graph-views.css?v=knight-1">
+  <link rel="stylesheet" href="graph-views.css?v=knight-2">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
-  <link rel="stylesheet" href="knight-graph.css?v=1">
-  <link rel="stylesheet" href="gallery/gallery.css?v=overview-2">
-  <link rel="stylesheet" href="gallery/overview.css?v=2">
-  <link rel="stylesheet" href="gallery/overview-walk.css?v=1">
+  <link rel="stylesheet" href="knight-graph.css?v=2">
+  <link rel="stylesheet" href="gallery/gallery.css?v=distance-1">
+  <link rel="stylesheet" href="gallery/overview.css?v=distance-1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -297,9 +296,27 @@
               </div>
             </div>
           </div>
-          <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" hidden>
-            <h3>An infinite chessboard</h3>
-            <div data-knight-graph></div>
+          <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" data-knight-graph hidden>
+            <div class="views-pair knight-pair">
+              <figure class="views-figure views-flat">
+                <figcaption>41 nearby positions</figcaption>
+                <p class="views-note">The rings are one and two moves away. Select a dot to set the board.</p>
+                <svg id="knight-network" viewBox="0 0 276 254" role="group" aria-label="Knight graph within two moves. Use arrow keys to explore and Enter to select."></svg>
+              </figure>
+              <figure class="views-figure views-spatial">
+                <figcaption>Reach the orange square</figcaption>
+                <p class="views-note">Select a marked square to move the knight. The board follows you.</p>
+                <div id="knight-board"></div>
+              </figure>
+            </div>
+            <div class="views-controls">
+              <div class="views-position"><label for="knight-state">Position</label><select id="knight-state"></select><p id="knight-status" role="status"></p></div>
+              <div class="views-actions">
+                <button id="knight-step" type="button" aria-controls="knight-network knight-board">Step home</button>
+                <button id="knight-walk" class="views-walk" type="button" aria-controls="knight-network knight-board">Random walk</button>
+                <button id="knight-reset" type="button" aria-controls="knight-network knight-board">Reset</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -331,12 +348,11 @@
             <div class="gallery-view-controls">
               <div class="gallery-views" role="group" aria-label="Gallery view">
                 <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Neighbors</button>
-                <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryPosition galleryOverview galleryWalk">Graph overview</button>
+                <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryPosition galleryOverview">Graph overview</button>
               </div>
               <div class="gallery-projections" id="galleryProjections" role="group" aria-label="Graph overview mode" hidden>
                 <button type="button" data-overview-projection="2d" aria-pressed="true" aria-controls="galleryOverview">2D</button>
                 <button type="button" data-overview-projection="3d" aria-pressed="false" aria-controls="galleryOverview">3D</button>
-                <button type="button" data-overview-projection="walk" aria-pressed="false" aria-controls="galleryWalk">Infinite walk</button>
               </div>
             </div>
           </header>
@@ -349,7 +365,6 @@
                 </div>
                 <div id="neighborhood" class="neighborhood"></div>
                 <div id="galleryOverview" class="state-overview" hidden></div>
-                <div id="galleryWalk" class="gallery-walk" hidden></div>
               </div>
               <div class="gallery-timeline">
                 <label for="stepSlider" id="stepCap">Step 0 / 0</label>
@@ -362,6 +377,13 @@
               <div class="gallery-playback">
                 <button type="button" id="btnPlay" class="gallery-primary" title="Play a route to the goal">Solve</button>
                 <button type="button" id="btnRandomWalk">Random walk</button>
+                <div class="gallery-walk-settings">
+                  <select id="walkMode" aria-label="Random walk mode">
+                    <option value="continuous">Continuous</option>
+                    <option value="fixed">Fixed length</option>
+                  </select>
+                  <label id="rwRowLabel" hidden><input type="number" id="rwLen" aria-label="Walk length" min="1" max="1000" step="1" value="14" required><span aria-hidden="true">steps</span></label>
+                </div>
                 <button type="button" id="btnResetState">Reset to goal</button>
               </div>
               <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
@@ -376,7 +398,6 @@
                 <label id="nRowLabel" hidden>Size <input type="range" id="nSlider" min="2" max="12" step="1" value="5"><output id="nLabel" for="nSlider">n=5</output></label>
                 <label id="kRowLabel" hidden>Cycle size <input type="range" id="kSlider" min="2" max="12" step="1" value="2"><output id="kLabel" for="kSlider">k=2</output></label>
                 <label>Move duration <input type="range" id="speedSlider" min="0" max="120" value="28"><output id="speedLabel" for="speedSlider">396 ms</output></label>
-                <label id="rwRowLabel">Walk length <input type="range" id="rwLen" min="1" max="120" step="1" value="14"><output id="rwLenLabel" for="rwLen">14</output></label>
               </div>
               <button type="button" class="gallery-sweep" id="btnGensDemo">Play every generator</button>
               <p id="bakedParams" hidden></p>
@@ -463,19 +484,18 @@
   <script src="slide-demo.js?v=theme"></script>
   <script src="lights-out.js?v=1"></script>
   <script src="puzzle-examples.js?v=puzzle-gallery"></script>
-  <script src="knight-graph.js?v=1"></script>
+  <script src="knight-graph.js?v=2"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>
   <script defer src="gallery/cayley_prepare.js?v=paired-1"></script>
   <script defer src="gallery/cayley_runtime.js?v=paired-1"></script>
   <script defer src="gallery/exhibit-moves.js?v=paired-1"></script>
-  <script defer src="gallery/puzzle_3d.js?v=paired-1"></script>
+  <script defer src="gallery/puzzle_3d.js?v=paired-2"></script>
   <script defer src="gallery/permutation-diagrams.js?v=paired-1"></script>
   <script defer src="gallery/neighborhood.js?v=paired-1"></script>
-  <script defer src="gallery/overview-model.js?v=1"></script>
+  <script defer src="gallery/overview-model.js?v=distance-1"></script>
   <script defer src="gallery/overview-3d.js?v=1"></script>
-  <script defer src="gallery/overview.js?v=2"></script>
-  <script defer src="gallery/overview-walk.js?v=1"></script>
-  <script defer src="gallery/gallery.js?v=overview-2"></script>
+  <script defer src="gallery/overview.js?v=distance-1"></script>
+  <script defer src="gallery/gallery.js?v=distance-1"></script>
 </body>
 </html>

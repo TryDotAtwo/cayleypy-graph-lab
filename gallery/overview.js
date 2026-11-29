@@ -3,6 +3,7 @@ window.GalleryOverview = (() => {
   "use strict";
 
   const TAU = 2 * Math.PI;
+  const MAX_DRAWN_EDGES = 8500;
   const ARROW_ROTATION = {ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, -.2], ArrowDown: [0, .2]};
   const stateKey = state => state.join(",");
   const formatCount = new Intl.NumberFormat("en");
@@ -80,6 +81,23 @@ window.GalleryOverview = (() => {
     path.closePath();
   }
 
+  function parentEdge(nodes, {source, target}) {
+    return nodes[target].parent === source || nodes[source].parent === target;
+  }
+
+  function visibleLayer(graph, distance) {
+    const end = graph.layerEnds[distance];
+    const nodes = graph.nodes.slice(0, end);
+    const all = graph.edges.filter(({source, target}) => source !== target && source < end && target < end);
+    if (all.length <= MAX_DRAWN_EDGES) return {nodes, edges: all, depthReached: distance, sampled: false};
+    const tree = [], cross = [];
+    for (const edge of all) (parentEdge(nodes, edge) ? tree : cross).push(edge);
+    const take = MAX_DRAWN_EDGES - tree.length;
+    // Retain a route to every vertex, then sample cross-edges across the whole list.
+    for (let i = 0; i < take; i++) tree.push(cross[Math.floor((i + .5) * cross.length / take)]);
+    return {nodes, edges: tree, depthReached: distance, sampled: true};
+  }
+
   function create(host, onSelect, onPreview) {
     host.classList.add("state-overview");
     const toolbar = document.createElement("div");
@@ -90,27 +108,22 @@ window.GalleryOverview = (() => {
     count.className = "overview-count";
     scope.className = "overview-scope";
     stats.append(count, scope);
-    const depths = document.createElement("div");
-    depths.className = "overview-depth";
-    depths.setAttribute("role", "group");
-    depths.setAttribute("aria-label", "Graph depth");
+    const depths = document.createElement("div"), distanceHeading = document.createElement("div");
+    depths.className = "overview-distance";
+    distanceHeading.className = "overview-distance-heading";
+    const depthInput = document.createElement("input"), depthTitle = document.createElement("label");
+    depthInput.id = `${host.id}-distance`;
+    depthInput.type = "range";
+    depthInput.min = depthInput.max = depthInput.value = "0";
+    depthInput.step = "1";
+    depthInput.disabled = true;
+    depthTitle.htmlFor = depthInput.id;
+    depthTitle.textContent = "Distance";
     const depthLabel = document.createElement("output");
+    depthLabel.setAttribute("for", depthInput.id);
     depthLabel.setAttribute("aria-live", "off");
-    const less = document.createElement("button"), more = document.createElement("button");
-    for (const [button, symbol, name, change] of [
-      [less, "−", "Show one fewer layer", -1], [more, "+", "Show one more layer", 1]
-    ]) {
-      button.type = "button";
-      button.textContent = symbol;
-      button.setAttribute("aria-label", name);
-      button.title = name;
-      button.addEventListener("click", () => {
-        if (!model) return;
-        requestedDepth = Math.max(1, model.depthReached + change);
-        rebuild();
-      });
-    }
-    depths.append(less, depthLabel, more);
+    distanceHeading.append(depthTitle, depthLabel);
+    depths.append(distanceHeading, depthInput);
     toolbar.append(stats, depths);
     const canvas = document.createElement("canvas");
     canvas.className = "overview-canvas";
@@ -125,7 +138,7 @@ window.GalleryOverview = (() => {
     const layer = document.createElement("canvas");
     const background = layer.getContext("2d");
     const touch = matchMedia("(hover: none)");
-    let graph, origin, originKey, generators, model, build, geometry, colors;
+    let graph, origin, originKey, generators, fullModel, model, build, geometry, colors;
     let baseWidth = 0, baseHeight = 0, focusId = 0, goalId = -1, frame = 0;
     let requestedDepth = Infinity;
     let projection = "2d", spatial, yaw = .45, pitch = -.27, cameraFrame = 0;
@@ -181,7 +194,7 @@ window.GalleryOverview = (() => {
       const groups = opacity.map(() => ({links: new Path2D(), tree: new Path2D(), arrows: new Path2D(), dots: new Path2D()}));
       const groupAt = z => groups.length === 1 ? groups[0] : groups[z < -.2 ? 0 : z > .2 ? 2 : 1];
       for (const {source, target, bidirectional} of model.edges) {
-        const primary = model.nodes[target].parent === source || model.nodes[source].parent === target;
+        const primary = parentEdge(model.nodes, {source, target});
         const a = points[source], b = points[target];
         const group = groupAt((a.z + b.z) / 2);
         segment(primary ? group.tree : group.links, a, b);
@@ -279,12 +292,13 @@ window.GalleryOverview = (() => {
 
     function resize() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
-      if (!model || Math.min(width, height) < 30) return;
+      if (!model || !ctx || !background || Math.min(width, height) < 30) return;
       baseWidth = width;
       baseHeight = height;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = layer.width = Math.round(width * dpr);
-      canvas.height = layer.height = Math.round(height * dpr);
+      const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
+      if (canvas.width !== pixelWidth || layer.width !== pixelWidth) canvas.width = layer.width = pixelWidth;
+      if (canvas.height !== pixelHeight || layer.height !== pixelHeight) canvas.height = layer.height = pixelHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       background.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (projection === "3d") projectSpatial();
@@ -339,34 +353,48 @@ window.GalleryOverview = (() => {
       onSelect(destination);
     }
 
+    function showDistance() {
+      if (!fullModel) return;
+      const distance = Math.min(requestedDepth, fullModel.depthReached);
+      focus(0);
+      model = visibleLayer(fullModel, distance);
+      spatial = null;
+      const goalKey = stateKey(graph.central_state.flat());
+      goalId = model.nodes.findIndex(node => stateKey(node.state) === goalKey);
+      count.textContent = `${formatCount.format(model.nodes.length)} ${model.nodes.length === 1 ? "state" : "states"}`;
+      const last = distance === fullModel.depthReached;
+      scope.textContent = last && fullModel.complete ? "All reachable states" :
+        last && fullModel.limit === "vertices" ? "Next layer would exceed 1,000" : distance === 1 ? "Neighbors" : "Complete distance layers";
+      if (model.sampled) scope.textContent += " · edges sampled";
+      const moves = `${distance} ${distance === 1 ? "move" : "moves"}`;
+      depthLabel.textContent = moves;
+      depthInput.min = String(fullModel.depthReached ? 1 : 0);
+      depthInput.max = String(fullModel.depthReached);
+      depthInput.value = String(distance);
+      depthInput.setAttribute("aria-valuetext", `${moves} from the current position`);
+      depthInput.disabled = fullModel.depthReached <= 1;
+      if (ctx && background) resize();
+      else note.textContent = "Graph drawing unavailable";
+    }
+
     async function rebuild() {
       build?.abort();
       const request = build = new AbortController();
       focus(0);
-      model = geometry = spatial = null;
-      less.disabled = more.disabled = true;
+      fullModel = model = geometry = spatial = null;
+      depthInput.disabled = true;
       host.setAttribute("aria-busy", "true");
       count.textContent = "Mapping states…";
       scope.textContent = "";
-      depthLabel.textContent = "Depth";
+      depthLabel.textContent = "";
       try {
-        const result = await GalleryOverviewModel.build(graph, origin, {
-          depth: requestedDepth, maxVertices: 1500, maxMoves: 60000, maxEdges: 9000, signal: request.signal
-        });
+        const result = await GalleryOverviewModel.build(graph, origin, {maxVertices: 1000, signal: request.signal});
         if (!result || request.signal.aborted) return;
-        model = result;
-        const goalKey = stateKey(graph.central_state.flat());
-        goalId = model.nodes.findIndex(node => stateKey(node.state) === goalKey);
-        count.textContent = `${formatCount.format(model.nodes.length)} ${model.nodes.length === 1 ? "state" : "states"}`;
-        scope.textContent = model.complete ? "All reachable states" : model.limit === "depth" ? "From current position" : "Bounded view";
-        if (model.edgesTruncated || model.limit === "moves") scope.textContent += " · some edges omitted";
-        depthLabel.textContent = `Depth ${model.depthReached}`;
-        less.disabled = model.depthReached <= 1;
-        more.disabled = model.complete || model.limit !== "depth";
-        resize();
+        fullModel = result;
+        showDistance();
       } catch (error) {
         if (!request.signal.aborted) {
-          ctx.clearRect(0, 0, baseWidth, baseHeight);
+          ctx?.clearRect(0, 0, baseWidth, baseHeight);
           count.textContent = "Graph unavailable";
           note.textContent = "";
           console.error(error);
@@ -376,6 +404,10 @@ window.GalleryOverview = (() => {
       }
     }
 
+    depthInput.addEventListener("input", () => {
+      requestedDepth = Number(depthInput.value);
+      showDistance();
+    });
     canvas.addEventListener("pointerdown", event => {
       if (!event.isPrimary || event.button !== 0) return;
       ignoreClick = false;
@@ -435,7 +467,6 @@ window.GalleryOverview = (() => {
       update(nextGraph, state) {
         const key = stateKey(state);
         if (graph === nextGraph && originKey === key && generators === nextGraph.generator_permutations) return;
-        if (graph !== nextGraph || generators !== nextGraph.generator_permutations) requestedDepth = Infinity;
         graph = nextGraph;
         generators = graph.generator_permutations;
         origin = state.slice();

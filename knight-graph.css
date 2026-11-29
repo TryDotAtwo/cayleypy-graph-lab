@@ -5,10 +5,13 @@
   --knight-edge: #655587cc;
   --knight-node: #655587;
   --knight-piece: #252039;
+  --knight-graph-edge: #9789ad78;
+  min-width: 0;
+}
+.knight-graph[data-compact] {
   display: grid;
   justify-items: center;
   gap: 11px;
-  min-width: 0;
 }
 :root[data-theme="dark"] .knight-graph {
   --knight-light: #312d40;
@@ -17,6 +20,7 @@
   --knight-edge: #d1b9faad;
   --knight-node: #e5dbf7;
   --knight-piece: #f7f2ff;
+  --knight-graph-edge: #b39dca6b;
 }
 .knight-board {
   position: relative;
@@ -98,5 +102,28 @@
 .knight-reset:hover { background: var(--quiet-bg); }
 .knight-note { color: var(--muted); text-align: center; font-size: 14px; line-height: 1.3; text-wrap: balance; }
 @media (max-width: 530px) {
-  .knight-status { flex-basis: 100%; text-align: center; }
+  .knight-controls .knight-status { flex-basis: 100%; text-align: center; }
+}
+
+.knight-piece.is-previewing { opacity: .48; }
+.knight-network-edges, .knight-network-near, .knight-network-travel { fill: none; stroke-linecap: round; }
+.knight-network-edges { stroke: var(--knight-graph-edge); stroke-width: 1.15; }
+.knight-network-near { stroke: var(--knight-edge); stroke-width: 1.8; }
+.knight-network-travel { stroke: var(--accent); stroke-width: 2.5; }
+.knight-network-travel.is-preview { stroke-width: 3; }
+.knight-node { cursor: pointer; }
+.knight-node:focus { outline: none; }
+.knight-node-dot { fill: var(--knight-node); stroke: var(--paper); stroke-width: 1; }
+.knight-node-depth-0 .knight-node-dot { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
+.knight-node.is-goal .knight-node-dot { fill: var(--paper); stroke: var(--accent); stroke-width: 2.5; }
+.knight-node.is-preview .knight-node-dot, .knight-node:focus-visible .knight-node-dot {
+  fill: var(--paper); stroke: var(--focus); stroke-width: 2.5;
+}
+
+@media (pointer: coarse) {
+  #knight-board .knight-destination::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
 }

@@ -95,13 +95,14 @@
 }
 .gallery-deck[data-view="overview"] .gallery-playback { align-self: start; }
 .gallery-deck[data-view="overview"] :is(.solver-status,.main-error) { grid-column: 1 / -1; }
-.gallery-stage[data-view="overview"] #p5host { height: 100%; min-height: var(--gallery-stage-height); }
-.gallery-stage[data-view="overview"] :is(.state-overview,.gallery-walk) { border-left: 1px solid var(--line); }
 .gallery-position-frame { position: relative; min-width: 0; }
 .gallery-stage[data-view="together"] .neighborhood { border-left: 1px solid var(--line); }
 .neighbor-plot { position: absolute; inset: 0; }
 .gallery-workspace :is(#p5host,.neighborhood) { position: relative; width: 100%; height: var(--gallery-stage-height); overflow: hidden; }
 .gallery-workspace #p5host canvas { display: block; max-width: 100%; }
+.gallery-stage[data-view="overview"] .gallery-position-frame { height: var(--gallery-stage-height); min-height: 0; overflow: hidden; }
+.gallery-stage[data-view="overview"] #p5host { position: absolute; inset: 0; height: 100%; }
+.gallery-stage[data-view="overview"] .state-overview { border-left: 1px solid var(--line); }
 .position-status { position: absolute; bottom: 9px; left: 10px; min-height: 24px; padding: 5px 7px; border-radius: 5px; background: var(--paper); color: var(--muted); font: 11px/1.2 var(--mono); pointer-events: none; }
 .position-status.is-preview { color: var(--accent); box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
 .position-status.is-goal { color: var(--ink); }
@@ -126,6 +127,11 @@
 .gallery-playback .gallery-primary { background: var(--ink); color: var(--button-ink); border-color: var(--ink); }
 .gallery-playback .gallery-primary:hover { background: var(--button-hover); }
 .gallery-playback #btnResetState { grid-column: 1 / -1; border-color: var(--subtle-edge); }
+.gallery-walk-settings { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gallery-walk-settings :is(select,input) { min-height: 33px; padding: 4px 7px; border: 1px solid var(--subtle-edge); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
+.gallery-walk-settings select { flex: 1 0 auto; }
+.gallery-walk-settings label:not([hidden]) { display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 12px; }
+.gallery-walk-settings input { width: 62px; }
 .gallery-workspace button:disabled { opacity: .5; cursor: default; }
 .gallery-workspace :is(.solver-status,.main-error) { color: var(--muted); font-size: 13px; line-height: 1.35; }
 .gallery-workspace :is(.main-error,.solver-status--fail) { color: var(--accent); }
@@ -168,8 +174,9 @@
   .gallery-intro { display: block; }
   .gallery-stage:is([data-view="together"],[data-view="overview"]) { grid-template-columns: minmax(0, 1fr); }
   .gallery-stage[data-view="together"] .neighborhood { border-left: 0; border-top: 1px solid var(--line); }
-  .gallery-workspace .gallery-stage #p5host { min-height: 0; height: clamp(185px, 46vw, 280px); }
-  .gallery-stage[data-view="overview"] :is(.state-overview,.gallery-walk) { border-left: 0; border-top: 1px solid var(--line); }
+  .gallery-stage[data-view="together"] #p5host,
+  .gallery-stage[data-view="overview"] .gallery-position-frame { height: clamp(185px, 46vw, 280px); }
+  .gallery-stage[data-view="overview"] .state-overview { border-left: 0; border-top: 1px solid var(--line); }
   .gallery-intro p { margin-top: 6px; font-size: 14px; }
   .gallery-workspace { --gallery-stage-height: clamp(221px, 57vw, 310px); grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .gallery-catalog { border: 0; border-radius: 0; background: transparent; }
@@ -187,7 +194,7 @@
 @media (max-width: 470px) {
   .gallery-moves, .gallery-deck[data-view="overview"] .gallery-moves { display: flex; gap: 8px; }
   .gallery-playback { display: grid; width: 100%; grid-template-columns: .8fr 1fr 1fr; }
-  .gallery-playback #btnResetState { grid-column: auto; }
+  .gallery-playback #btnResetState { grid-column: 3; grid-row: 1; }
   .gallery-playback button { min-width: 0; padding-inline: 3px; font-size: 13px; }
   .gallery-timeline { gap: 6px; font-size: 10px; }
   .gallery-utilities { grid-template-columns: 1fr; }

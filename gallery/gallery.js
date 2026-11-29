@@ -21,15 +21,14 @@
     } catch (e) {}
   }
 
-  function savePersistedWalk(g) {
-    if (!g || !g.id || !g.start_state) return;
+  function savePersistedWalk(g, state = g?.start_state) {
+    if (!g?.id || !state) return;
     if (!ExhibitMoves.available(g)) return;
     try {
-      var st = g.start_state;
-      var path = knownSolution(g, st);
+      var path = knownSolution(g, state);
       sessionStorage.setItem(
         RW_STORAGE_KEY + g.id,
-        JSON.stringify({start: st, returnMoves: path?.slice(1).map(step => step.edge)})
+        JSON.stringify({start: state, returnMoves: path?.slice(1).map(step => step.edge)})
       );
     } catch (e) {}
   }
@@ -65,6 +64,9 @@
   var animStartMs = 0;
   var ANIM_MS = 420;
   var sweepTimer = null;
+  let randomFrame = null;
+  let randomWalkTimer = null;
+  let randomWalkTrace = null;
 
   function cancelSearch() {
     if (btnPlay) {
@@ -238,6 +240,9 @@
   var stepCap = $("stepCap");
   var edgePill = $("edgePill");
   var btnPlay = $("btnPlay");
+  const btnRandomWalk = $("btnRandomWalk");
+  const walkMode = $("walkMode");
+  const walkLength = $("rwLen");
   var graphFilter = $("graphFilter");
   const categories = [
     ["Puzzles", ["pancake", "top_spin", "hungarian_rings", "rubik_222", "rubik_333", "pyraminx", "mini_pyramorphix"]],
@@ -252,21 +257,11 @@
   let moveDetail;
   let previewMove = -1;
   let viewMode = "together";
-  const requestedProjection = initialParams.get("projection");
-  let projection = ["3d", "walk"].includes(requestedProjection) ? requestedProjection : "2d";
+  let projection = initialParams.get("projection") === "3d" ? "3d" : "2d";
   const projectionButtons = Array.from($("galleryProjections").querySelectorAll("button"));
   let positionPreview = null;
   const neighborhood = GalleryNeighborhood.create($("neighborhood"), applySingleGenerator, previewNeighbor);
-  const overview = GalleryOverview.create(
-    $("galleryOverview"),
-    route => { if (projection !== "walk") selectOverviewPosition(route); },
-    route => { if (projection !== "walk") previewOverviewPosition(route); }
-  );
-  const walk = GalleryOverviewWalk.create(
-    $("galleryWalk"),
-    route => { if (projection === "walk") selectOverviewPosition(route); },
-    route => { if (projection === "walk") previewOverviewPosition(route); }
-  );
+  const overview = GalleryOverview.create($("galleryOverview"), selectOverviewPosition, previewOverviewPosition);
 
   function syncGraphList() {
     graphList.querySelectorAll(".graph-item").forEach(function (btn) {
@@ -344,6 +339,11 @@
   function selectGraph(index) {
     if (!graphs[index]) return;
     if (index === gi) return;
+    stopRandomWalk();
+    if (randomFrame) {
+      const previousGraph = activeGraph();
+      setStart(previousGraph, randomFrame.s1, knownSolution(previousGraph, randomFrame.s1));
+    }
     gi = index;
     var url = new URL(location.href);
     url.hash = "gallery";
@@ -364,28 +364,18 @@
 
   function setView(next, writeUrl = true) {
     const together = next === "together";
-    const walking = !together && projection === "walk";
     viewMode = next;
-    if (walking && (playing || sweepTimer || btnPlay.dataset.busy === "1")) {
-      cancelSearch();
-      stopSweep();
-      stopPlayback();
-      resetAnim();
-    }
     $("viewPosition").setAttribute("aria-pressed", String(together));
     $("viewGraph").setAttribute("aria-pressed", String(!together));
     $("galleryStage").dataset.view = $("galleryDeck").dataset.view = next;
     $("neighborhood").hidden = !together;
-    $("galleryOverview").hidden = together || walking;
-    $("galleryWalk").hidden = !walking;
+    $("galleryOverview").hidden = together;
     $("galleryProjections").hidden = together;
-    $("btnRandomWalk").hidden = walking;
     for (const button of projectionButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.overviewProjection === projection));
     }
-    walk.setActive(walking);
     overview.clearPreview();
-    if (!together && !walking) overview.setProjection(projection);
+    if (!together) overview.setProjection(projection);
     setPositionPreview(null);
     syncStepUi();
     requestAnimationFrame(resizeViz);
@@ -437,7 +427,6 @@
 
 
   function applySingleGenerator(genIdx) {
-    walk.pause();
     const graph = activeGraph();
     if (!graph || genIdx < 0 || genIdx >= ExhibitMoves.available(graph)) return;
     const base = currentState();
@@ -448,6 +437,8 @@
   }
 
   function commitTrace(graph, trace) {
+    stopRandomWalk();
+    randomFrame = null;
     cancelSearch();
     setPositionPreview(null);
     stopSweep();
@@ -638,12 +629,7 @@
       btnD.disabled = !ExhibitMoves.available(g);
     }
 
-    var rwLab = $("rwRowLabel");
-    var rwBtn = $("btnRandomWalk");
-    var rwOk = ExhibitMoves.available(g) > 0;
-
-    if (rwLab) rwLab.hidden = !rwOk;
-    if (rwBtn) rwBtn.disabled = !rwOk;
+    syncWalkControls();
 
     var btnRs = $("btnResetState");
     if (btnRs) {
@@ -673,17 +659,17 @@
   }
 
   function syncStepUi() {
-    var steps = currentSteps();
-    var max = Math.max(0, steps.length - 1);
-    stepSlider.max = String(max);
-    stepSlider.value = String(Math.min(stepIdx, max));
-    stepCap.textContent = "Step " + stepIdx + " / " + max;
-    var row = steps[stepIdx];
-    var e = row && row.edge;
-    edgePill.textContent = stepIdx === 0 ? "Start" : "Move " + (e || "—");
+    if (!randomFrame) {
+      const steps = currentSteps();
+      const max = Math.max(0, steps.length - 1);
+      stepSlider.max = String(max);
+      stepSlider.value = String(Math.min(stepIdx, max));
+      stepCap.textContent = "Step " + stepIdx + " / " + max;
+      edgePill.textContent = stepIdx === 0 ? "Start" : "Move " + (steps[stepIdx]?.edge || "—");
+    }
     var current = activeGraph();
-    if (row && current) {
-      const position = flattenStateVec(row.state);
+    const position = currentState();
+    if (current && position.length) {
       $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + position.join(", "));
       if (positionPreview && (positionPreview.graphId !== current.id ||
           stateKeyLocal(positionPreview.source) !== stateKeyLocal(position))) {
@@ -691,7 +677,6 @@
         previewMove = -1;
       }
       if (viewMode === "together") neighborhood.update(current, position);
-      else if (projection === "walk") walk.update(current, position);
       else overview.update(current, position);
       syncPositionStatus();
       previewGenerator(previewMove);
@@ -700,7 +685,7 @@
   }
 
   function showGraph() {
-    walk.pause();
+    randomFrame = null;
     cancelSearch();
     stopSweep();
     generatorDemoSteps = null;
@@ -742,6 +727,7 @@
   function currentState() {
     var g = activeGraph();
     if (!g) return [];
+    if (randomFrame) return randomFrame.s1;
     return flattenStateVec(currentSteps()[stepIdx]?.state ?? g.start_state);
   }
 
@@ -753,6 +739,7 @@
         animStartMs = 0;
       }
     }
+    if (randomFrame) return {...randomFrame, t: ease(animT)};
     var steps = currentSteps();
     if (!steps.length) return { s0: [], s1: [], t: 1, edge: null };
     var s0 = stepIdx > 0 ? steps[stepIdx - 1].state : steps[0].state;
@@ -789,7 +776,7 @@
   }
 
   btnPlay.addEventListener("click", function () {
-    walk.pause();
+    stopRandomWalk();
     if (btnPlay.dataset.busy === "1") return;
 
     if (playing) {
@@ -838,6 +825,7 @@
         const route = routeKnown ? "Playing a known route" : "Playing a found route";
         setSolverStatus(route + " · " + moves + (moves === 1 ? " move" : " moves"), "ok");
 
+        randomFrame = null;
         generatorDemoSteps = sol;
         stepIdx = 0;
         animT = 0;
@@ -868,7 +856,8 @@
   $("btnNext").addEventListener("click", () => selectAdjacent(1));
 
   stepSlider.addEventListener("input", function () {
-    walk.pause();
+    stopRandomWalk();
+    randomFrame = null;
     cancelSearch();
     stopSweep();
     stopPlayback();
@@ -890,7 +879,7 @@
   }
 
   function runGeneratorSweep() {
-    walk.pause();
+    stopRandomWalk();
     cancelSearch();
     var g = activeGraph();
     if (!g || !ExhibitMoves.available(g)) return;
@@ -906,6 +895,7 @@
       steps.push({ state: st.slice(), edge: names[i] || "g" + i });
     }
     rememberReturn(g, steps);
+    randomFrame = null;
     generatorDemoSteps = steps;
     stepIdx = 0;
     animT = 0;
@@ -933,63 +923,83 @@
     graph._play_solution_cache = null;
   }
 
-  function finalizeRandomWalk(g) {
-    var trace = generatorDemoSteps;
-    if (!trace || !trace.length || !g || !window.CayleyClient) return;
-    var last = trace[trace.length - 1];
-    var finalState = flattenStateVec(last.state);
-    resetAnim();
-    stopPlayback();
-    setStart(g, finalState, knownSolution(g, finalState));
+  function syncWalkControls() {
+    const walking = randomWalkTrace !== null;
+    const available = ExhibitMoves.available(activeGraph()) > 0;
+    btnRandomWalk.disabled = !available;
+    btnRandomWalk.textContent = walking ? "Stop walk" : "Random walk";
+    walkMode.disabled = !available || walking;
+    $("rwRowLabel").hidden = !available || walkMode.value !== "fixed";
+  }
+
+  function stopRandomWalk() {
+    if (!randomWalkTrace) return;
+    clearTimeout(randomWalkTimer);
+    randomWalkTimer = null;
+    const graph = activeGraph();
+    rememberReturn(graph, randomWalkTrace);
+    randomWalkTrace = null;
+    savePersistedWalk(graph, randomFrame.s1);
+    syncWalkControls();
+    setSolverStatus("", "idle");
+  }
+
+  function showWalkPosition(from, to, edge, animate) {
+    setPositionPreview(null);
+    randomFrame = {s0: from, s1: to, edge};
+    animT = animate ? 0 : 1;
+    animStartMs = animate ? Date.now() : 0;
     syncStepUi();
-    savePersistedWalk(g);
-    const moves = trace.length - 1;
-    setSolverStatus("Random walk complete · " + moves + (moves === 1 ? " move" : " moves"), "ok");
   }
 
   function runRandomWalk() {
+    if (randomWalkTrace) {
+      stopRandomWalk();
+      return;
+    }
+    const graph = activeGraph();
+    const moves = ExhibitMoves.available(graph);
+    const start = currentState();
+    if (!moves || !start.length) return;
+    const fixed = walkMode.value === "fixed";
+    if (fixed && !walkLength.reportValidity()) return;
+
     cancelSearch();
-    var g = activeGraph();
-    if (!g || !ExhibitMoves.available(g)) return;
-    var rw = $("rwLen");
-    var rwLen = rw ? Number(rw.value) : 14;
-    const seed = globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ??
-      Math.floor(Math.random() * 0x100000000);
-    var fromState = currentState();
-    if (!fromState.length) return;
-    var trace = CayleyClient.randomWalkTrace(
-      fromState,
-      g.generator_names,
-      seed,
-      rwLen,
-      (state, index) => ExhibitMoves.apply(g, state, index)
-    );
-    rememberReturn(g, trace);
     stopPlayback();
     stopSweep();
-    setPositionPreview(null);
-    generatorDemoSteps = trace;
-    setSolverStatus("Playing " + rwLen + (rwLen === 1 ? " sampled move…" : " sampled moves…"), "search");
-    stepIdx = 0;
-    animT = 0;
-    animStartMs = Date.now();
-    syncStepUi();
-    var tick = Math.max(ANIM_MS + 120, 280);
-    sweepTimer = setInterval(function () {
-      if (!generatorDemoSteps || stepIdx >= generatorDemoSteps.length - 1) {
-        stopSweep();
-        finalizeRandomWalk(g);
-        return;
-      }
-      stepIdx++;
-      animT = 0;
-      animStartMs = Date.now();
-      syncStepUi();
-    }, tick);
+    if (fixed) {
+      const length = walkLength.valueAsNumber;
+      const seed = globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ??
+        Math.floor(Math.random() * 0x100000000);
+      const trace = CayleyClient.randomWalkTrace(start, graph.generator_names, seed, length,
+        (state, index) => ExhibitMoves.apply(graph, state, index));
+      const end = trace.at(-1).state;
+      rememberReturn(graph, trace);
+      showWalkPosition(end, end, null, false);
+      savePersistedWalk(graph, end);
+      setSolverStatus("Random walk complete · " + length + (length === 1 ? " move" : " moves"), "ok");
+      return;
+    }
+
+    // Keep the walk separate from the playback timeline. Build its return path once on stopping.
+    randomWalkTrace = [{state: start, edge: null}];
+    syncWalkControls();
+    setSolverStatus("Random walk running…", "search");
+    function advance() {
+      const from = currentState();
+      const move = Math.floor(Math.random() * moves);
+      const state = ExhibitMoves.apply(graph, from, move);
+      const edge = graph.generator_names[move];
+      randomWalkTrace.push({state, edge});
+      showWalkPosition(from, state, edge, true);
+      randomWalkTimer = setTimeout(advance, ANIM_MS + 120);
+    }
+    advance();
   }
 
   function rebuildGraph(graph) {
-    walk.pause();
+    stopRandomWalk();
+    randomFrame = null;
     cancelSearch();
     stopPlayback();
     stopSweep();
@@ -1021,20 +1031,18 @@
     rebuildGraph(graph);
   });
 
-  var rwLenEl = $("rwLen");
-  if (rwLenEl && $("rwLenLabel")) {
-    rwLenEl.addEventListener("input", function () {
-      $("rwLenLabel").textContent = String(rwLenEl.value);
-    });
-  }
+  walkMode.addEventListener("change", syncWalkControls);
+  walkLength.addEventListener("keydown", event => {
+    if (event.key === "Enter") runRandomWalk();
+  });
 
   var btnGenDemo = $("btnGensDemo");
   if (btnGenDemo) btnGenDemo.addEventListener("click", runGeneratorSweep);
-  var btnRw = $("btnRandomWalk");
-  if (btnRw) btnRw.addEventListener("click", runRandomWalk);
+  btnRandomWalk.addEventListener("click", runRandomWalk);
 
   function resetGraphState() {
-    walk.pause();
+    stopRandomWalk();
+    randomFrame = null;
     cancelSearch();
     var g = activeGraph();
     if (!g) return;

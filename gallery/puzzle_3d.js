@@ -42,6 +42,13 @@ window.Puzzle3d = (() => {
   const unit = (a) => mul(a, 1 / Math.hypot(...a));
   const center = (points) => mul(points.reduce(add, [0, 0, 0]), 1 / points.length);
   const key = (p) => p.map((v) => Math.round(v * 10000)).join(",");
+  const viewStorageKey = "cayleypy-puzzle-view";
+  let preferredView = "3D";
+  try {
+    if (window.localStorage.getItem(viewStorageKey) === "Net") preferredView = "Net";
+  } catch {
+    // The preference still lasts across exhibits when browser storage is unavailable.
+  }
   const mix = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
   const color = (rgb, lux) =>
     "rgb(" + rgb.map((v) => Math.round(Math.min(255, v * lux))).join(",") + ")";
@@ -395,13 +402,17 @@ window.Puzzle3d = (() => {
       raf = 0,
       w = 0,
       h = 0;
-    let mode = "3D";
+    let mode = preferredView;
     const buttons = ["3D", "Net"].map((name) => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = name;
       button.title = name === "Net" ? "Show all faces unfolded" : "Show the rotatable solid";
-      button.addEventListener("click", () => selectMode(name));
+      button.addEventListener("click", () => {
+        preferredView = name;
+        try { window.localStorage.setItem(viewStorageKey, name); } catch { /* Keep the in-memory preference. */ }
+        selectMode(name);
+      });
       views.appendChild(button);
       return button;
     });
@@ -565,10 +576,13 @@ window.Puzzle3d = (() => {
     function resize() {
       const box = host.getBoundingClientRect(),
         dpr = Math.min(2, window.devicePixelRatio || 1);
+      const pixelWidth = Math.max(1, Math.round(box.width * dpr));
+      const pixelHeight = Math.max(1, Math.round(box.height * dpr));
+      if (box.width === w && box.height === h && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
       w = box.width;
       h = box.height;
-      canvas.width = Math.max(1, Math.round(w * dpr));
-      canvas.height = Math.max(1, Math.round(h * dpr));
+      if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+      if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       refresh();
     }
@@ -638,7 +652,7 @@ window.Puzzle3d = (() => {
         else host.removeAttribute("role");
       },
     };
-    selectMode("3D");
+    selectMode(preferredView);
     resize();
   }
   function dispose() {
