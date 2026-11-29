@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const root = document.getElementById("project-directions");
+  const root = document.getElementById("project");
   if (!root) return;
 
   const tabs = Array.from(root.querySelectorAll("[role='tab'][data-direction]"));

@@ -14,7 +14,7 @@
       title: "Find the way to 1234",
       links: [
         ["Pathfinding paper", "https://arxiv.org/abs/2502.18663"],
-        ["Code & tutorials", "#project-directions", "code"]
+        ["Code & tutorials", "#project", "code"]
       ]
     },
     growth: {
@@ -28,7 +28,7 @@
       title: "Walk one edge at a time",
       links: [
         ["Random walks in training", "https://arxiv.org/abs/2502.18663"],
-        ["Research room", "#project-directions", "room"]
+        ["Research room", "#project", "room"]
       ]
     }
   };

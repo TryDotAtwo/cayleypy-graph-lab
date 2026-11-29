@@ -10,7 +10,7 @@
   const sections = [
     ["graph-lab", ".pitch", {last: "#experiments"}],
     ["experiments", "#experiments", {tabs: ".mode-tabs [role=tab]"}],
-    ["project-directions", "#project-directions > .frame", {heading: "#directions-title"}],
+    ["project", "#project > .frame", {heading: "#directions-title"}],
     ["puzzles-as-graphs", "#puzzles-as-graphs > .frame", {heading: "#views-title", tabs: ".example-tabs [role=tab]"}],
     ["gallery", ".gallery-intro", {heading: "#gallery-title", last: ".gallery-lab"}],
     ["research", "#research > .frame", {heading: "#research-title"}],
@@ -24,6 +24,7 @@
   }));
   const anchors = new Map(sections.flatMap(({targets}) => targets.map(target => [target.id, target])));
   // Keep previously shared section links working.
+  anchors.set("project-directions", anchors.get("project"));
   anchors.set("graph-views", anchors.get("puzzles-as-graphs"));
   anchors.set("board", board);
   const root = document.documentElement;
