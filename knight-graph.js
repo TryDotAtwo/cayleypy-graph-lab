@@ -44,11 +44,10 @@
     return element;
   }
 
-  function button(className, text = "") {
+  function button(className) {
     const element = document.createElement("button");
     element.type = "button";
     element.className = className;
-    element.textContent = text;
     return element;
   }
 
@@ -149,7 +148,7 @@
 
   function mount(host) {
     const graph = host.querySelector("#knight-network");
-    const initial = graph ? [4, 2] : [3, 2];
+    const initial = [4, 2];
     host.classList.add("knight-graph");
     let current = initial;
     let previous = null;
@@ -164,13 +163,8 @@
 
     const artwork = svg("svg", {viewBox: "0 0 " + size + " " + size, "aria-hidden": "true"});
     const squareLayer = svg("g", {class: "knight-squares"});
-    const mesh = svg("path", {class: "knight-mesh"});
-    const routeLayer = svg("g", {class: "knight-routes"});
     const origin = svg("rect", {class: "knight-origin", width: ".77", height: ".77", rx: ".13"});
-    const svgEdges = moves.map(() => svg("line", {class: "knight-route"}));
-    routeLayer.append(...svgEdges);
-    if (graph) artwork.append(squareLayer, origin);
-    else artwork.append(squareLayer, mesh, origin, routeLayer);
+    artwork.append(squareLayer, origin);
     board.append(artwork);
 
     const piece = document.createElement("span");
@@ -213,19 +207,19 @@
 
     const destinations = moves.map(() => interactive(button("knight-destination")));
     board.addEventListener("pointerleave", () => { clickedPointer = null; });
-    graph?.addEventListener("pointerleave", () => { clickedPointer = null; });
+    graph.addEventListener("pointerleave", () => { clickedPointer = null; });
     board.append(...destinations, piece, ghost);
-    (host.querySelector("#knight-board") ?? host).append(board);
+    host.querySelector("#knight-board").append(board);
 
-    const network = graph ? drawNetwork(graph, node => interactive(node, true)) : null;
-    const status = host.querySelector("#knight-status") ?? document.createElement("output");
+    const network = drawNetwork(graph, node => interactive(node, true));
+    const status = host.querySelector("#knight-status");
     status.className = "knight-status";
     status.setAttribute("aria-live", "polite");
-    const step = host.querySelector("#knight-step") ?? button("knight-step", "Step toward goal");
-    const reset = host.querySelector("#knight-reset") ?? button("knight-reset", "Reset");
+    const step = host.querySelector("#knight-step");
+    const reset = host.querySelector("#knight-reset");
     const picker = host.querySelector("#knight-state");
     const walkButton = host.querySelector("#knight-walk");
-    const walk = walkButton && window.PuzzleWalk.mount(walkButton, () => {
+    const walk = window.PuzzleWalk.mount(walkButton, () => {
       const legal = neighbors(current);
       commit(legal[Math.floor(Math.random() * legal.length)]);
     });
@@ -234,24 +228,14 @@
       if (step) choose(step.state);
     });
     reset.addEventListener("click", () => {
-      walk?.stop();
+      walk.stop();
       current = initial;
       previous = null;
       render();
     });
-    picker?.append(...squares.map(point => new Option(label(point), key(point))));
-    picker?.addEventListener("change", () => choose(picker.value.split(",").map(Number)));
-    if (graph) {
-      host.addEventListener("puzzlehide", () => show(null));
-    } else {
-      const controls = document.createElement("div");
-      controls.className = "knight-controls";
-      controls.append(status, step, reset);
-      const note = document.createElement("p");
-      note.className = "knight-note";
-      note.textContent = "Select a marked square to move the knight.";
-      host.append(controls, note);
-    }
+    picker.append(...squares.map(point => new Option(label(point), key(point))));
+    picker.addEventListener("change", () => choose(picker.value.split(",").map(Number)));
+    host.addEventListener("puzzlehide", () => show(null));
 
     function square([x, y]) {
       return [x, size - 1 - y];
@@ -271,7 +255,7 @@
     }
 
     function choose(next) {
-      walk?.stop();
+      walk.stop();
       commit(next);
     }
 
@@ -286,36 +270,25 @@
       const moveIndex = preview ? moves.findIndex(move => key(add(current, move)) === key(preview)) : -1;
       for (const [index, destination] of destinations.entries()) {
         destination.classList.toggle("is-preview", index === moveIndex);
-        svgEdges[index].classList.toggle("is-preview", index === moveIndex);
       }
       ghost.hidden = !preview;
       if (preview) place(ghost, preview);
       piece.classList.toggle("is-previewing", Boolean(preview));
       if (preview) board.dataset.preview = key(preview);
       else delete board.dataset.preview;
-      network?.highlight(preview, previous);
+      network.highlight(preview, previous);
     }
 
     function drawBoard() {
       const tiles = document.createDocumentFragment();
-      const links = [];
       for (const state of squares) {
         const [column, row] = square(state);
         tiles.append(svg("rect", {
           x: column, y: row, width: 1, height: 1,
           class: (state[0] + state[1]) % 2 === 0 ? "knight-cell-dark" : "knight-cell-light"
         }));
-        if (!graph) {
-          for (const move of forwardMoves) {
-            const target = add(state, move);
-            if (!onBoard(target)) continue;
-            const [nextColumn, nextRow] = square(target);
-            links.push("M", column + .5, row + .5, "L", nextColumn + .5, nextRow + .5);
-          }
-        }
       }
       squareLayer.append(tiles);
-      mesh.setAttribute("d", links.join(" "));
       const [ox, oy] = square(goal);
       origin.setAttribute("x", ox + .115);
       origin.setAttribute("y", oy + .115);
@@ -324,21 +297,10 @@
     function render() {
       preview = null;
       place(piece, current);
-      const [column, row] = square(current);
       for (const [index, destination] of destinations.entries()) {
         const target = add(current, moves[index]);
         destination.hidden = !onBoard(target);
-        const edge = svgEdges[index];
-        if (destination.hidden) {
-          edge.setAttribute("display", "none");
-          continue;
-        }
-        const [tx, ty] = square(target);
-        edge.removeAttribute("display");
-        edge.setAttribute("x1", column + .5);
-        edge.setAttribute("y1", row + .5);
-        edge.setAttribute("x2", tx + .5);
-        edge.setAttribute("y2", ty + .5);
+        if (destination.hidden) continue;
         place(destination, target);
         destination.classList.toggle("is-goal", key(target) === key(goal));
         destination.setAttribute("aria-label", "Move to " + label(target));
@@ -346,11 +308,10 @@
       }
       board.dataset.position = key(current);
       const {distance} = pathsToGoal.get(key(current));
-      status.textContent = (graph ? "" : label(current) + " · ") +
-        (distance === 0 ? "At a1" : distance + (distance === 1 ? " move to a1" : " moves to a1"));
+      status.textContent = distance === 0 ? "At a1" : distance + (distance === 1 ? " move to a1" : " moves to a1");
       step.disabled = distance === 0;
-      network?.update(current);
-      if (picker) picker.value = key(current);
+      network.update(current);
+      picker.value = key(current);
       paintPreview();
     }
 

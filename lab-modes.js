@@ -5,9 +5,6 @@
   const model = window.CayleyLabModel;
   const tabs = Array.from(document.querySelectorAll("#experiments [role=tab]"));
   const panel = byId("lab-panel");
-  const knightToggle = byId("hero-knight-toggle");
-  const knightPanel = byId("hero-knight-panel");
-  const experimentTabs = byId("hero-experiment-tabs");
   const primary = byId("action-primary");
   const secondary = byId("action-secondary");
   const flatCanvas = byId("shared-graph"), solidCanvas = byId("shared-solid");
@@ -84,21 +81,8 @@
     byId("lab-resources").replaceChildren(...nodes);
   }
 
-  function showKnight(show) {
-    knightToggle.setAttribute("aria-expanded", String(show));
-    knightToggle.textContent = show ? "Back to 2D / 3D" : "Knight’s moves";
-    knightPanel.hidden = !show;
-    panel.hidden = experimentTabs.hidden = show;
-  }
-
-  knightToggle.addEventListener("click", () => {
-    showKnight(knightPanel.hidden);
-    if (!knightPanel.hidden) knightPanel.scrollIntoView({block: "nearest"});
-  });
-
   function selectMode(next) {
     if (!Object.hasOwn(modes, next)) return;
-    if (!knightPanel.hidden) showKnight(false);
     mode = next;
     for (const tab of tabs) {
       const selected = tab.dataset.mode === mode;
