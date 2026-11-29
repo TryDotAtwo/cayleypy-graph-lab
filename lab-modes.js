@@ -7,20 +7,12 @@
   const panel = byId("lab-panel");
   const primary = byId("action-primary");
   const secondary = byId("action-secondary");
-  const cubeCanvas = byId("shared-cube");
   const modes = {
     paths: {
       title: "Find the way to 1234",
       links: [
         ["Pathfinding paper", "https://arxiv.org/abs/2502.18663"],
         ["Code & tutorials", "#project-directions", "code"]
-      ]
-    },
-    puzzle: {
-      title: "Solve the top layer",
-      links: [
-        ["Cube solver paper", "https://arxiv.org/abs/2502.13266"],
-        ["Puzzle benchmarks", "#project-directions", "kaggle"]
       ]
     },
     growth: {
@@ -44,13 +36,7 @@
   let startWord = word;
   let layer = model.distance(word);
   const walkHistory = [];
-  const graph = window.UnifiedGraph.mount(byId("shared-graph"), {
-    onPick: next => mode === "puzzle" ? restart(next) : move(next),
-    cubeInset: cubeCanvas
-  });
-  const cube = window.UnifiedCube.mount(cubeCanvas, {
-    onSwap: index => move(model.neighbors(word)[index])
-  });
+  const graph = window.UnifiedGraph.mount(byId("shared-graph"), {onPick: move});
 
   function pick(items) {
     return items[Math.floor(Math.random() * items.length)];
@@ -102,7 +88,6 @@
       if (selected) panel.setAttribute("aria-labelledby", tab.id);
     }
     panel.dataset.view = mode;
-    cubeCanvas.hidden = mode !== "puzzle";
     byId("lab-title").textContent = modes[mode].title;
     setLinks(modes[mode].links);
     render();
@@ -119,11 +104,6 @@
         caption = "Each ring is one swap farther from the sorted order.";
         action = distance ? "Step toward 1234" : "Replay path";
         other = "New start";
-        break;
-      case "puzzle":
-        caption = "Pick any dot to set the cube. Tap two neighboring pairs on top to swap them.";
-        action = distance ? "Step toward solved" : "Replay solution";
-        other = "Scramble";
         break;
       case "growth": {
         const count = model.layers[layer].length;
@@ -147,10 +127,8 @@
     byId("lab-caption").textContent = caption;
     primary.textContent = action;
     secondary.textContent = other;
-    // Both drawings use the one vertex chosen by the visitor.
     const trail = mode === "walks" ? [...walkHistory.slice(-3), word] : [];
     graph.setView({word, path, layer, mode, trail});
-    if (!cubeCanvas.hidden) cube.setState(word);
   }
 
   primary.addEventListener("click", () => {

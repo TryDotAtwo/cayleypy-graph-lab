@@ -6,7 +6,7 @@
   const orange = "#bc4226";
   const violet = "#6453ba";
 
-  function mount(canvas, {onPick = () => {}, cubeInset} = {}) {
+  function mount(canvas, {onPick = () => {}} = {}) {
     const {goal, words, neighbors, distance} = window.CayleyLabModel;
     const ctx = canvas.getContext("2d");
     const layout = new Map();
@@ -91,7 +91,6 @@
       const w = Math.ceil(ctx.measureText(key).width) + 10, h = width < 330 ? 17 : 20;
       const anchor = centerX + side * (radius + gap);
       const x = Math.max(2, Math.min(width - w - 2, side < 0 ? anchor - w : anchor));
-      // Keep the home tag in the same clear area, even when the cube is visible.
       const desiredY = key === goal ? height * (width < 400 ? 0.68 : 0.52) : p.y + 6 * pen;
       const y = Math.max(h / 2 + 2, Math.min(height - h / 2 - 2, desiredY));
       ctx.strokeStyle = color;
@@ -132,19 +131,6 @@
       ctx.strokeStyle = "#a6a0b1";
       ctx.lineWidth = 1.22 * pen;
       for (const [a, b] of edges) trace(a, b);
-      if (mode === "puzzle" && cubeInset) {
-        // End at the cube inset, keeping the graph in exactly the same place.
-        const box = cubeInset.getBoundingClientRect();
-        const bounds = canvas.getBoundingClientRect();
-        ctx.strokeStyle = "#b56b53";
-        ctx.lineWidth = pen;
-        ctx.setLineDash([2, 4]);
-        ctx.beginPath();
-        ctx.moveTo(current.x, current.y);
-        ctx.lineTo(box.left - bounds.left + 4, box.top - bounds.top + box.height / 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
       if (paths) {
         ctx.strokeStyle = orange;
         ctx.lineWidth = 2.9 * pen;
@@ -213,7 +199,7 @@
         const d = Math.hypot(x - p.x, y - p.y);
         if (d <= best) { best = d; nearest = key; }
       }
-      return mode === "puzzle" || neighbors(word).includes(nearest) ? nearest : null;
+      return neighbors(word).includes(nearest) ? nearest : null;
     }
     function move(event) {
       const next = event.pointerType === "touch" ? null : pick(event);

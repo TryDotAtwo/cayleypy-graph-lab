@@ -1,0 +1,164 @@
+(() => {
+  "use strict";
+
+  const pegs = "ABC";
+  const altitude = Math.sqrt(3) / 2;
+  const accent = "#c44b2f", violet = "#6552b7", paper = "#faf8f5";
+
+  function gridPoint(word) {
+    // Integral triangular-lattice coordinates: the three corner pegs are
+    // (0,0), (1,1), (2,0). Each largest-disk branch flips its inner triangle.
+    const orientation = [0, 1, 2];
+    let x = 0, y = 0;
+    for (let i = 0; i < word.length; i++) {
+      const peg = pegs.indexOf(word[i]);
+      const corner = orientation[peg];
+      const weight = 2 ** (word.length - i - 1);
+      x += weight * corner;
+      if (corner === 1) y += weight;
+      const first = (peg + 1) % 3, second = (peg + 2) % 3;
+      [orientation[first], orientation[second]] = [orientation[second], orientation[first]];
+    }
+    return {x, y};
+  }
+
+  function mount(canvas, {onPick = () => {}} = {}) {
+    const {words, moves} = window.HanoiModel;
+    const ctx = canvas.getContext("2d");
+    const grid = new Map(words.map(word => [word, gridPoint(word)]));
+    const adjacent = new Map(words.map(word => [word, moves(word).map(move => move.word)]));
+    const edges = [];
+    for (const [word, others] of adjacent) {
+      for (const other of others) if (word < other) edges.push([word, other]);
+    }
+    const points = new Map();
+    let word = "AAA", arrival = null, hover = null;
+    let width = 0, height = 0, side = 0, pen = 1, labelSize = 11;
+
+    function disk(p, radius, color) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius * pen, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function segment(a, b, color, thickness) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = thickness * pen;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    function paint() {
+      if (!width || !height) return;
+      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.lineCap = ctx.lineJoin = "round";
+      // Each small filled triangle contains exactly the three positions
+      // available to the smallest disk with the two larger disks held fixed.
+      ctx.fillStyle = "#bdb1cf40";
+      for (const large of pegs) for (const middle of pegs) {
+        ctx.beginPath();
+        for (const small of pegs) {
+          const p = points.get(large + middle + small);
+          if (small === "A") ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+      for (const [a, b] of edges) segment(points.get(a), points.get(b), "#9a91a6", 1.45);
+      const p = points.get(word), neighbors = adjacent.get(word);
+      for (const next of neighbors) segment(p, points.get(next), violet, next === arrival ? 4.35 : 2.65);
+      if (arrival) {
+        const old = points.get(arrival);
+        segment(old, p, accent, 2.35);
+        const dx = p.x-old.x, dy = p.y-old.y, length = Math.hypot(dx,dy);
+        const ux = dx/length, uy = dy/length, size = Math.min(6.2*pen, length*0.29);
+        const x = old.x + dx*0.6, y = old.y + dy*0.6;
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.moveTo(x,y);
+        ctx.lineTo(x - size*ux - 0.58*size*uy, y - size*uy + 0.58*size*ux);
+        ctx.lineTo(x - size*ux + 0.58*size*uy, y - size*uy - 0.58*size*ux);
+        ctx.closePath(); ctx.fill();
+      }
+      for (const [key, point] of points) {
+        if (key !== word && !neighbors.includes(key)) disk(point, 2.95, "#665e75");
+      }
+      for (const key of neighbors) {
+        disk(points.get(key), 4.95, paper);
+        disk(points.get(key), 3.85, violet);
+      }
+      disk(p, 6.9, paper); disk(p, 5.65, accent); disk(p, 1.9, paper);
+      if (hover && hover !== word) {
+        const at = points.get(hover);
+        ctx.strokeStyle = "#433a55"; ctx.lineWidth = 1.35*pen;
+        ctx.beginPath(); ctx.arc(at.x, at.y, 6.1*pen, 0, Math.PI*2); ctx.stroke();
+      }
+      ctx.fillStyle = "#50485a";
+      ctx.font = "600 " + labelSize + "px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (const peg of pegs) {
+        const corner = points.get(peg.repeat(3));
+        ctx.fillText(peg, corner.x, corner.y + (peg === "B" ? -1 : 1) * (labelSize * 0.52 + 6.9*pen));
+      }
+    }
+    function resize() {
+      const box = canvas.getBoundingClientRect();
+      width = box.width; height = box.height;
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
+      const w = Math.max(1, Math.round(width*dpr)), h = Math.max(1, Math.round(height*dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      labelSize = Math.max(10, Math.min(13, width * 0.04));
+      side = Math.max(1, Math.min(width - 2*labelSize, (height - 2*(labelSize + 11)) / altitude));
+      pen = Math.max(0.72, Math.min(1.35, side / 205));
+      for (const [key, {x,y}] of grid) {
+        points.set(key, {x: (width-side)/2 + side*x/14, y: (height+side*altitude)/2 - side*altitude*y/7});
+      }
+      paint();
+    }
+    function nearest(event) {
+      const box = canvas.getBoundingClientRect();
+      const x = event.clientX-box.left, y = event.clientY-box.top;
+      let result = null, best = event.pointerType === "touch" ? Math.min(22, side*0.12) : Math.min(14, side*0.09);
+      for (const [key, p] of points) {
+        const d = Math.hypot(x-p.x,y-p.y);
+        if (d < best) { best = d; result = key; }
+      }
+      return result;
+    }
+    function move(event) {
+      const next = event.pointerType === "touch" ? null : nearest(event);
+      if (next === hover) return;
+      hover = next; canvas.style.cursor = hover ? "pointer" : "default"; paint();
+    }
+    function leave() {
+      if (hover) { hover = null; canvas.style.cursor = "default"; paint(); }
+    }
+    function pick(event) {
+      const next = nearest(event);
+      if (next) onPick(next);
+    }
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerleave", leave);
+    canvas.addEventListener("click", pick);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    return {
+      setState(next, {fromWord = null} = {}) {
+        if (!grid.has(next)) return;
+        word = next;
+        arrival = adjacent.get(next).includes(fromWord) ? fromWord : null;
+        hover = null; paint();
+      },
+      destroy() {
+        observer.disconnect();
+        canvas.removeEventListener("pointermove", move);
+        canvas.removeEventListener("pointerleave", leave);
+        canvas.removeEventListener("click", pick);
+      }
+    };
+  }
+
+  window.HanoiGraph = {mount};
+})();

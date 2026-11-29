@@ -5,7 +5,7 @@
 }
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 6px;
   background: #f2f1eb;
@@ -51,25 +51,12 @@
   color: #4d4959;
 }
 .lab-stage {
-  position: relative;
   height: clamp(214px, 19.5vw, 300px);
-  container: lab-stage / inline-size;
 }
 #shared-graph {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: manipulation;
-}
-#shared-cube {
-  position: absolute;
-  top: max(22%, min(11.25cqw, 75px));
-  right: 0;
-  transform: translateY(-50%);
-  width: min(22.5%, 150px);
-  height: auto;
-  aspect-ratio: 1;
-  clip-path: polygon(50% 0, 95% 24%, 95% 76%, 50% 100%, 5% 76%, 5% 24%);
   touch-action: manipulation;
 }
 #lab-caption {
@@ -135,9 +122,6 @@
 
 @media (min-width: 951px) {
   .hero { padding-block: clamp(44px, 4.5vw, 76px); }
-}
-@container lab-stage (max-width: 400px) {
-  #shared-cube { width: min(39%, 128px); top: max(26%, min(19.5cqw, 64px)); }
 }
 @media (max-width: 1000px) and (min-width: 721px) {
   .hero { grid-template-columns: minmax(0,.84fr) minmax(0,1.16fr); }

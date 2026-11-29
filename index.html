@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f5">
-  <meta name="description" content="Find a path back to the identity, solve a cube and count graph layers. Explore the papers, code and community behind CayleyPy.">
+  <meta name="description" content="Find a shortest path, count distance layers, and play the Tower of Hanoi on its full state graph. Explore the research, code, and community behind CayleyPy.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="CayleyPy — Big graphs. Short paths.">
-  <meta property="og:description" content="Explore 24 cube positions on one graph. Walk from state to state, find a shortest solution and see how the distance layers grow.">
+  <meta property="og:description" content="Walk a permutation graph and play the Tower of Hanoi alongside the graph of all 27 positions.">
   <meta property="og:image" content="https://trydotatwo.github.io/cayleypy-graph-lab/assets/cayleypy-preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -15,9 +15,10 @@
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="lab-modes.css">
+  <link rel="stylesheet" href="lab-modes.css?v=hanoi">
   <link rel="stylesheet" href="project-guide.css">
-  <link rel="stylesheet" href="graph-views.css?v=cube-inline">
+  <link rel="stylesheet" href="graph-views.css?v=hanoi">
+  <link rel="stylesheet" href="hanoi-board.css">
   <link rel="stylesheet" href="research.css">
 </head>
 <body>
@@ -68,7 +69,6 @@
       <section id="experiments" class="lab modes-lab" aria-label="CayleyPy interactive experiments">
         <div class="mode-tabs" role="tablist" aria-label="Choose an experiment">
           <button id="tab-paths" type="button" role="tab" data-mode="paths" aria-selected="true" aria-controls="lab-panel">Shortest paths</button>
-          <button id="tab-puzzle" type="button" role="tab" data-mode="puzzle" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Cube puzzles</button>
           <button id="tab-growth" type="button" role="tab" data-mode="growth" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Graph growth</button>
           <button id="tab-walks" type="button" role="tab" data-mode="walks" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Graph walks</button>
         </div>
@@ -80,7 +80,6 @@
             </div>
             <div class="lab-stage">
               <canvas id="shared-graph" role="img" aria-describedby="lab-caption" aria-label="Adjacent-swap graph centered on 1234">Twenty-four permutations arranged by their distance from 1234.</canvas>
-              <canvas id="shared-cube" role="img" aria-label="Current cube position" hidden>A three-by-three cube with four numbered corner–edge pairs.</canvas>
             </div>
             <p id="lab-caption">Each ring is one swap farther from the sorted order.</p>
             <div class="lab-controls">
@@ -119,7 +118,7 @@
             <div id="dir-panel-overview" role="tabpanel" aria-labelledby="dir-tab-overview" tabindex="0">
               <h3>What is CayleyPy?</h3>
               <p>CayleyPy is an open-source Python library and research community. We study puzzles, paths and patterns in graphs.</p>
-              <a href="#tab-puzzle" data-lab-mode="puzzle">Try the cube</a>
+              <a href="#graph-views">Play the Tower of Hanoi</a>
               <a href="#research">Explore the research</a>
             </div>
             <div id="dir-panel-code" role="tabpanel" aria-labelledby="dir-tab-code" tabindex="0" hidden>
@@ -176,42 +175,32 @@
     <section id="graph-views" class="graph-views" aria-labelledby="views-title">
       <div class="frame">
         <div class="views-intro">
-          <div class="section-heading"><h2 id="views-title">A cube puzzle as a graph<span>.</span></h2></div>
-          <p>Each dot is a cube position. Each edge swaps two corner–edge pairs on the top layer.</p>
+          <div class="section-heading"><h2 id="views-title">The Tower of Hanoi<span>.</span></h2></div>
+          <p>One dot is one arrangement of the disks. One edge is one legal move.</p>
         </div>
         <div class="views-card">
           <div class="views-pair">
             <figure class="views-figure views-flat">
-              <figcaption>Distance rings</figcaption>
-              <p class="views-note">Pick any dot. Purple dots are one swap away.</p>
-              <canvas id="views-rings" role="img" aria-label="Distance rings">24 positions arranged by swap distance from 1234.</canvas>
+              <figcaption>All 27 positions</figcaption>
+              <p class="views-note">Pick a dot to set the disks.</p>
+              <canvas id="hanoi-graph" role="img" aria-label="Tower of Hanoi state graph">The 27 positions and 39 legal transitions of the three-disk puzzle.</canvas>
             </figure>
-            <div class="views-figure views-spatial">
-              <div class="views-tabs" role="tablist" aria-label="Another view of the same states">
-                <button id="view-tab-cube" type="button" role="tab" aria-controls="view-panel-cube" aria-selected="true">Rubik’s cube</button>
-                <button id="view-tab-solid" type="button" role="tab" aria-controls="view-panel-solid" aria-selected="false" tabindex="-1">3D graph</button>
-              </div>
-              <div id="view-panel-cube" class="views-panel" role="tabpanel" aria-labelledby="view-tab-cube">
-                <p class="views-note">Watch the tiles change as you move on the graph.</p>
-                <canvas id="views-cube" role="img" aria-label="Rubik’s cube">The selected position on a 3×3 Rubik’s cube.</canvas>
-              </div>
-              <div id="view-panel-solid" class="views-panel" role="tabpanel" aria-labelledby="view-tab-solid" hidden>
-                <p class="views-note">Drag the permutohedron to turn it in space.</p>
-                <canvas id="views-solid" role="img" aria-label="3D permutohedron">The same 24 positions form a truncated octahedron.</canvas>
-              </div>
-            </div>
+            <figure class="views-figure views-spatial">
+              <figcaption>Move the stack to C</figcaption>
+              <p class="views-note">Tap a peg, then a destination.</p>
+              <div id="hanoi-board"></div>
+            </figure>
             <span class="views-equals" aria-hidden="true">=</span>
           </div>
           <div class="views-controls">
             <div class="views-position">
-              <label for="views-state">Position</label>
-              <select id="views-state"><option value="4312">4312</option></select>
-              <p id="views-status" role="status">4312 · 5 swaps from 1234</p>
+              <label for="hanoi-state">Position</label>
+              <select id="hanoi-state"><option value="AAA">AAA</option></select>
+              <p id="hanoi-status" role="status">AAA · 7 moves to C</p>
             </div>
             <div class="views-actions">
-              <button id="views-move" type="button" aria-controls="views-rings views-cube">Step toward solved</button>
-              <button id="views-rotate" type="button" aria-controls="views-solid" aria-label="Rotate 3D view" hidden>Rotate</button>
-              <button id="views-reset" type="button" aria-controls="views-rings views-cube views-solid">Reset</button>
+              <button id="hanoi-step" type="button" aria-controls="hanoi-graph hanoi-board">Step toward C</button>
+              <button id="hanoi-reset" type="button" aria-controls="hanoi-graph hanoi-board">Reset</button>
             </div>
           </div>
         </div>
@@ -276,12 +265,13 @@
   </dialog>
   <script src="resources.js"></script>
   <script src="lab-model.js"></script>
-  <script src="graph-field.js?v=cube-pick"></script>
-  <script src="unified-cube.js?v=stickers"></script>
+  <script src="graph-field.js?v=hanoi"></script>
   <script src="project-guide.js"></script>
   <script src="app.js"></script>
-  <script src="lab-modes.js?v=cube-inline"></script>
-  <script src="graph-views.js?v=cube-inline"></script>
-  <script src="view-controls.js?v=cube-inline"></script>
+  <script src="lab-modes.js?v=hanoi"></script>
+  <script src="hanoi-model.js"></script>
+  <script src="hanoi-graph.js"></script>
+  <script src="hanoi-board.js"></script>
+  <script src="hanoi-demo.js"></script>
 </body>
 </html>
