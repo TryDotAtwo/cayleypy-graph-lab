@@ -1,5 +1,5 @@
 .project-directions {
-  padding-block: clamp(40px, 5vw, 76px);
+  padding-block: var(--section-top-space);
   border-top: 1px solid var(--line);
 }
 .directions-layout {

@@ -4,6 +4,7 @@
 :root[data-theme="dark"]{color-scheme:dark;--paper:#18191d;--ink:#f5f0e8;--muted:#bdb9c4;--line:#43434c;--accent:#ff967d;--orange:#ff805f;--secondary-surface:#1f2026;--quiet-bg:#282930;--subtle-edge:#50515c;--control-edge:#777781;--button-hover:#e2d8d0;--button-ink:#212125;--focus:#bcadff;--shadow:#0007;--logo-ink:#221e25}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:95px}
+:root{--section-top-space:clamp(40px,5vw,76px)}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--display);font-size:16px;-webkit-font-smoothing:antialiased}
 button,a{font:inherit;color:inherit}
 button{cursor:pointer}

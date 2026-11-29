@@ -1,11 +1,15 @@
-.home-gallery { margin-block: clamp(24px, 2.55vw, 38px) clamp(18px, 1.8vw, 26px); border-top: 1px solid var(--line); }
+.home-gallery {
+  margin-block: clamp(24px, 2.55vw, 38px) clamp(18px, 1.8vw, 26px);
+  padding-block-start: var(--section-top-space);
+  border-top: 1px solid var(--line);
+}
 .gallery-intro {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 6px 24px;
-  padding-block: clamp(27px, 3.4vw, 51px) clamp(15px, 2.25vw, 33px);
+  padding-block: 0 clamp(15px, 2.25vw, 33px);
 }
 .gallery-intro h2 { font-size: clamp(36px, 4.35vw, 67px); line-height: 1.03; letter-spacing: -.054em; font-weight: 680; }
 .gallery-intro h2 span { color: var(--accent); }
@@ -154,8 +158,12 @@
   .gallery-walk-settings:has(#rwRowLabel:not([hidden])) + #btnResetState { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) and (max-height: 850px) {
-  .home-gallery { margin-block: 44px 36px; }
-  .gallery-intro { padding-block: 12px 11px; }
+  .home-gallery {
+    margin-block: 44px 36px;
+    /* Land close to the heading on short screens so the controls fit. */
+    scroll-margin-block-start: calc(8px - var(--section-top-space));
+  }
+  .gallery-intro { padding-block-end: 11px; }
   .gallery-intro h2 { font-size: clamp(36px, 3.4vw, 51px); }
   .gallery-workspace {
     --gallery-stage-height: clamp(268px, calc(100svh - 400px), 450px);
@@ -188,7 +196,7 @@
   .gallery-settings summary { padding-block: 8px; }
 }
 @media (min-width: 1024px) and (max-height: 700px) {
-  .gallery-intro { padding-block: 8px; }
+  .gallery-intro { padding-block-end: 8px; }
   .gallery-workspace { padding-bottom: 10px; }
   .gallery-current { padding-block: 5px; }
   .gallery-timeline { min-height: 34px; }
