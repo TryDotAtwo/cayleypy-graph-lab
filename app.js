@@ -2,6 +2,8 @@
   "use strict";
   const byId = id => document.getElementById(id);
 
+  const board = byId("board");
+  const footer = document.querySelector("body > footer");
   const sections = [
     ["graph-lab", ".pitch", "#experiments"],
     ["experiments", "#experiments", undefined, ".mode-tabs [role=tab]"],
@@ -10,7 +12,7 @@
     ["gallery", ".gallery-intro", ".gallery-lab"],
     ["research", "#research > .frame"],
     ["community", ".community-panel"],
-    ["board", "#board .section-heading", "#board .people"]
+    ["board", "#board", "body > footer"]
   ].map(([id, first, last = first, tabs]) => ({
     first: document.querySelector(first),
     last: document.querySelector(last),
@@ -20,6 +22,7 @@
   const root = document.documentElement;
   const header = document.querySelector(".topbar");
   function measureAnchors() {
+    board.style.setProperty("--footer-height", footer.getBoundingClientRect().height + "px");
     const headerHeight = header.getBoundingClientRect().height;
     const pageInset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
     const viewportHeight = root.clientHeight - headerHeight;

@@ -107,7 +107,7 @@ h1 em{color:var(--accent);letter-spacing:-.044em;font-size:1.14em;line-height:.9
 .cat-print{position:relative;background:#fff;max-width:350px;width:84%;padding:8px 8px 13px;transform:rotate(5deg);box-shadow:6px 9px 0 #181928}
 .cat-print:before{content:"";position:absolute;width:28%;height:24px;left:34%;top:-13px;z-index:1;transform:rotate(-9deg);background:#ccbce9e8;clip-path:polygon(2% 0,98% 0,100% 22%,98% 36%,100% 54%,98% 80%,100% 100%,1% 100%,2% 76%,0 55%,2% 33%,0 13%)}
 .cat-print img{width:100%;height:auto}
-.board{display:grid;align-content:center;min-height:calc(100svh - var(--header-height));padding-block:28px}
+.board{display:grid;align-content:center;min-height:calc(100svh - var(--header-height) - var(--footer-height,0px));padding-block:14px}
 .people{list-style:none;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
 .people li{padding-block:15px 8px;border-top:1px solid var(--line)}
 .people img{width:clamp(75px,8.2vw,130px);height:clamp(75px,8.2vw,130px);border-radius:50%;object-fit:cover;object-position:50% 35%;filter:grayscale(1);margin:2px 0 14px}
@@ -142,10 +142,10 @@ body:has(dialog[open]){overflow:hidden}
   .community-panel{grid-template-columns:1.25fr .75fr}
   .cat-print{width:100%}
 }
-@media(max-width:1180px){
+@media(max-width:1060px){
   .desktop-nav{gap:14px}
 }
-@media(max-width:1080px){
+@media(max-width:930px){
   :root{--header-height:60px}
   html{scroll-padding-top:75px}
   .topbar-in{display:flex;justify-content:space-between}
