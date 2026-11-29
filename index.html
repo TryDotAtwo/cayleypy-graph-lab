@@ -15,7 +15,7 @@
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="experiments.css">
+  <link rel="stylesheet" href="lab-modes.css">
   <link rel="stylesheet" href="directory.css">
   <link rel="stylesheet" href="research.css">
 </head>
@@ -59,46 +59,37 @@
     <section id="graph-lab" class="hero frame" aria-labelledby="hero-title">
       <div class="pitch">
         <h1 id="hero-title">Big graphs.<br><em>Short paths.</em></h1>
-        <p>We use AI to solve puzzles and computation to uncover patterns in graphs.</p>
+        <p>CayleyPy is an open-source project using AI to solve puzzles and study the mathematics of symmetry.</p>
         <div class="hero-actions">
           <a class="action primary" href="#project-directions">Explore the project</a>
         </div>
       </div>
-      <section class="lab cube-lab" id="experiments" aria-labelledby="cube-lab-title">
-        <div class="lab-heading">
-          <h2 id="cube-lab-title" aria-live="polite">5 swaps from solved</h2>
-          <p>Each dot is a cube position. Follow the orange path home.</p>
+      <section id="experiments" class="lab modes-lab" aria-label="CayleyPy interactive experiments">
+        <div class="mode-tabs" role="tablist" aria-label="Choose an experiment">
+          <button id="tab-paths" type="button" role="tab" data-mode="paths" aria-selected="true" aria-controls="lab-panel">Shortest paths</button>
+          <button id="tab-puzzle" type="button" role="tab" data-mode="puzzle" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Cube puzzles</button>
+          <button id="tab-growth" type="button" role="tab" data-mode="growth" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Graph growth</button>
+          <button id="tab-walks" type="button" role="tab" data-mode="walks" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Graph walks</button>
         </div>
-        <div class="scene">
-          <figure class="map-figure">
-            <canvas id="shared-graph" role="img" aria-label="Graph of 24 cube positions"></canvas>
-            <figcaption><select id="layer-picker" aria-label="Highlight states at a distance from solved"></select></figcaption>
-          </figure>
-          <figure class="cube-figure">
-            <canvas id="shared-cube" role="img" aria-label="Current cube position"></canvas>
-            <figcaption id="cube-word">4312</figcaption>
-          </figure>
-        </div>
-        <div class="solve-row">
-          <button id="solve-step" class="action primary" type="button">Step closer</button>
-          <button id="scramble" class="shuffle" type="button">Scramble</button>
-          <button id="help-toggle" class="help-toggle" type="button" aria-expanded="false" aria-controls="lab-help">How it works</button>
-        </div>
-        <div id="lab-help" hidden>
-          <p>Each number marks a corner paired with an edge on the top layer. Tap a neighboring dot, or select two neighboring pairs on the cube, to swap them. The center is the solved order <strong>1234</strong>.</p>
-          <p>The orange path uses the fewest pair swaps. Choose a ring to see all positions at the same distance from solved.</p>
-          <div class="manual-walk" role="group" aria-label="Swap neighboring slots on the cube">
-            <span>Swap slots</span>
-            <button type="button" data-swap="0" aria-label="Swap slots 1 and 2">1↔2</button>
-            <button type="button" data-swap="1" aria-label="Swap slots 2 and 3">2↔3</button>
-            <button type="button" data-swap="2" aria-label="Swap slots 3 and 4">3↔4</button>
+        <div id="lab-panel" role="tabpanel" aria-labelledby="tab-paths">
+          <div class="mode-sheet">
+            <div class="lab-heading">
+              <h2 id="lab-title">Find the way to 1234</h2>
+              <span id="lab-status" role="status">4312 · 5 swaps away</span>
+            </div>
+            <div class="lab-stage">
+              <canvas id="shared-graph" role="img" aria-describedby="lab-caption" aria-label="Adjacent-swap graph centered on 1234">Twenty-four permutations arranged by their distance from 1234.</canvas>
+              <canvas id="shared-cube" role="img" aria-label="Current cube position" hidden>A three-by-three cube with four numbered corner–edge pairs.</canvas>
+            </div>
+            <p id="lab-caption">Each ring is one swap farther from the sorted order.</p>
+            <div class="lab-controls">
+              <button id="action-primary" type="button" class="action primary">Step toward 1234</button>
+              <button id="action-secondary" type="button" class="action-secondary">New start</button>
+            </div>
           </div>
-          <p class="move-note">One swap is a full J-permutation on a 3×3 cube. For slots 1–2, the face turns are <code>R U R′ F′ R U R′ U′ R′ F R2 U′ R′ U′</code>.</p>
-          <nav class="lab-resources" aria-label="Related CayleyPy resources">
-            <a href="https://arxiv.org/abs/2502.13266">Cube solver</a>
+          <nav id="lab-resources" aria-label="Related CayleyPy resources">
             <a href="https://arxiv.org/abs/2502.18663">Pathfinding paper</a>
-            <a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS atlas</a>
-            <a href="#project-directions" data-direction="kaggle">Benchmarks</a>
+            <a href="#project-directions" data-direction="code">Code &amp; tutorials</a>
           </nav>
         </div>
       </section>
@@ -128,7 +119,7 @@
           </div>
           <div data-topic="overview" hidden>
             <p>Start with a puzzle, then see how the same ideas apply to larger graphs.</p>
-            <a href="#experiments">Try the cube</a>
+            <a href="#tab-puzzle" data-lab-mode="puzzle">Try the cube</a>
             <a href="#research">Explore the research</a>
           </div>
           <div data-topic="papers" hidden>
@@ -226,10 +217,10 @@
   </dialog>
   <script src="resources.js"></script>
   <script src="lab-model.js"></script>
-  <script src="unified-graph.js"></script>
+  <script src="graph-field.js"></script>
   <script src="unified-cube.js"></script>
   <script src="directory.js"></script>
   <script src="app.js"></script>
-  <script src="experiments.js"></script>
+  <script src="lab-modes.js"></script>
 </body>
 </html>
