@@ -102,7 +102,7 @@ h1 em{color:var(--accent);letter-spacing:-.044em;font-size:1.14em;line-height:.9
 .paper:hover h3{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .paper p{font-size:clamp(16px,1.22vw,19px);line-height:1.42;max-width:40ch;color:#4c514a;letter-spacing:-.02em}
 [data-theme="dark"] .paper p{color:var(--muted)}
-.community{padding-block:var(--section-space) max(0px,calc(var(--section-space) - var(--board-start-space,var(--section-space))))}
+.community{padding-block-start:var(--section-space)}
 .community-panel{display:grid;grid-template-columns:1.13fr .87fr;align-items:center;gap:22px;padding:clamp(30px,4.8vw,78px);background:#292a40;color:#faf9f5;border-radius:24px;overflow:hidden}
 .community-copy h2{font-size:clamp(58px,6.7vw,106px);font-weight:710;letter-spacing:-.072em;line-height:.94}
 .community-copy h2 em{color:#ded1ff;font-size:1.13em;letter-spacing:-.037em}
@@ -115,7 +115,24 @@ h1 em{color:var(--accent);letter-spacing:-.044em;font-size:1.14em;line-height:.9
 .cat-print{position:relative;background:#fff;max-width:350px;width:84%;padding:8px 8px 13px;transform:rotate(5deg);box-shadow:6px 9px 0 #181928}
 .cat-print:before{content:"";position:absolute;width:28%;height:24px;left:34%;top:-13px;z-index:1;transform:rotate(-9deg);background:#ccbce9e8;clip-path:polygon(2% 0,98% 0,100% 22%,98% 36%,100% 54%,98% 80%,100% 100%,1% 100%,2% 76%,0 55%,2% 33%,0 13%)}
 .cat-print img{width:100%;height:auto}
-.board{display:grid;align-content:center;min-height:calc(100svh - var(--header-height) - var(--footer-height,0px));padding-block:14px}
+.board-divider{
+  height:1px;
+  border:0;
+  background:var(--line);
+  margin-inline:0;
+  /* The line may sit inside the empty space above the board's title. */
+  margin-block:var(--section-space) calc(var(--section-heading-space) - var(--board-start-space,var(--section-heading-space)));
+}
+.board{
+  --board-padding:14px;
+  display:flex;
+  flex-direction:column;
+  min-height:calc(100svh - var(--header-height) - var(--footer-height,0px));
+  padding-block:var(--board-padding);
+}
+.board::before,.board::after{content:"";flex:1}
+/* Keep the community card above the board's viewport, even on tall screens. */
+.board::before{max-height:calc(var(--section-space) + var(--section-heading-space) - var(--board-padding))}
 .people{list-style:none;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
 .people li{padding-block:15px 8px;border-top:1px solid var(--line)}
 .people img{width:clamp(75px,8.2vw,130px);height:clamp(75px,8.2vw,130px);border-radius:50%;object-fit:cover;object-position:50% 35%;filter:grayscale(1);margin:2px 0 14px}

@@ -3,8 +3,8 @@
   const byId = id => document.getElementById(id);
 
   const board = byId("board");
-  const boardHeading = board.querySelector(".section-heading");
-  const community = byId("community");
+  const boardTitle = byId("board-title");
+  const boardDivider = document.querySelector(".board-divider");
   const footer = document.querySelector("body > footer");
   const hero = byId("graph-lab");
   const sections = [
@@ -27,9 +27,9 @@
   const header = document.querySelector(".topbar");
   function measureAnchors() {
     board.style.setProperty("--footer-height", footer.getBoundingClientRect().height + "px");
-    // Count the existing space above the board before adding room below the community card.
-    const boardStartSpace = boardHeading.getBoundingClientRect().top - board.getBoundingClientRect().top;
-    community.style.setProperty("--board-start-space", boardStartSpace + "px");
+    // Use the space above the title as part of the gap below the divider.
+    const boardStartSpace = boardTitle.getBoundingClientRect().top - board.getBoundingClientRect().top;
+    boardDivider.style.setProperty("--board-start-space", boardStartSpace + "px");
     const headerHeight = header.getBoundingClientRect().height;
     const pageInset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
     const viewportHeight = root.clientHeight - headerHeight;
