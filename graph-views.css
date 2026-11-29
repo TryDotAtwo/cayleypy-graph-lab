@@ -76,9 +76,8 @@
 }
 #hanoi-board.hn-board { display: grid; grid-template-columns: minmax(0, 1fr); }
 #hanoi-board .hn-playfield { min-width: 0; max-width: min(100%, 615px); }
-#example-infinite-panel { padding: clamp(15px, 2.2vw, 31px) clamp(14px, 2.5vw, 40px); }
-#example-infinite-panel h3 { font-size: clamp(20px, 2.1vw, 31px); line-height: 1.15; letter-spacing: -.045em; }
-#example-infinite-panel > p { color: var(--views-quiet); font-size: clamp(14px, 1.08vw, 16px); margin: 5px 0 14px; }
+#example-knight-panel { padding: clamp(15px, 2.2vw, 31px) clamp(14px, 2.5vw, 40px); }
+#example-knight-panel h3 { margin-bottom: 14px; font-size: clamp(20px, 2.1vw, 31px); line-height: 1.15; letter-spacing: -.045em; }
 .views-controls, .views-position, .views-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
 .views-controls { justify-content: space-between; gap: 12px; border-top: 1px solid var(--views-rule); padding: 12px clamp(16px, 2.5vw, 40px); }
 .views-position label { font-size: 15px; font-weight: 610; }

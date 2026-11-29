@@ -16,14 +16,15 @@
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=theme-fit">
-  <link rel="stylesheet" href="lab-modes.css?v=two-projections">
+  <link rel="stylesheet" href="lab-modes.css?v=knight-1">
   <link rel="stylesheet" href="project-guide.css?v=theme">
-  <link rel="stylesheet" href="graph-views.css?v=puzzle-gallery-2">
+  <link rel="stylesheet" href="graph-views.css?v=knight-1">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
-  <link rel="stylesheet" href="infinite-graph.css?v=1">
-  <link rel="stylesheet" href="gallery/gallery.css?v=paired-1">
+  <link rel="stylesheet" href="knight-graph.css?v=1">
+  <link rel="stylesheet" href="gallery/gallery.css?v=overview-1">
+  <link rel="stylesheet" href="gallery/overview.css?v=1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -81,10 +82,11 @@
         <p>CayleyPy is an open-source project using AI to solve puzzles and study the mathematics of symmetry.</p>
         <div class="hero-actions">
           <a class="action primary" href="#community">Do math with us</a>
+          <button type="button" class="text-link" id="hero-knight-toggle" aria-expanded="false" aria-controls="hero-knight-panel">Knight’s moves</button>
         </div>
       </div>
       <section id="experiments" class="lab modes-lab" aria-label="CayleyPy interactive experiments">
-        <div class="mode-tabs" role="tablist" aria-label="Choose an experiment">
+        <div class="mode-tabs" id="hero-experiment-tabs" role="tablist" aria-label="Choose an experiment">
           <button id="tab-paths" type="button" role="tab" data-mode="paths" aria-selected="true" aria-controls="lab-panel">Shortest paths</button>
           <button id="tab-growth" type="button" role="tab" data-mode="growth" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Graph growth</button>
           <button id="tab-walks" type="button" role="tab" data-mode="walks" aria-selected="false" aria-controls="lab-panel" tabindex="-1">Graph walks</button>
@@ -113,6 +115,11 @@
             <a href="https://arxiv.org/abs/2502.18663">Pathfinding paper</a>
             <a href="#project-directions" data-direction="code">Code &amp; tutorials</a>
           </nav>
+        </div>
+        <div id="hero-knight-panel" class="mode-sheet" aria-labelledby="hero-knight-title" hidden>
+          <h2 id="hero-knight-title">Knight’s moves</h2>
+          <p>Find your way home on a chessboard with no edge.</p>
+          <div data-knight-graph data-compact></div>
         </div>
       </section>
     </section>
@@ -206,7 +213,7 @@
             <button id="example-hanoi" type="button" role="tab" aria-selected="true" aria-controls="example-hanoi-panel"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14M3 20h18"/><path class="icon-accent" d="M9 8h6m-9 4h12M4 16h16"/></svg>Tower of Hanoi</button>
             <button id="example-slide" type="button" role="tab" aria-selected="false" aria-controls="example-slide-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect class="icon-accent" x="3" y="14" width="7" height="7" rx="1.5"/></svg>Sliding tiles</button>
             <button id="example-lights" type="button" role="tab" aria-selected="false" aria-controls="example-lights-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="icon-accent" cx="7" cy="7" r="3.3"/><circle cx="17" cy="7" r="3.3"/><circle cx="7" cy="17" r="3.3"/><circle class="icon-accent" cx="17" cy="17" r="3.3"/></svg>Lights Out</button>
-            <button id="example-infinite" type="button" role="tab" aria-selected="false" aria-controls="example-infinite-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12C9 8 8 7 6 7a5 5 0 0 0 0 10c2 0 3-1 6-5s4-5 6-5a5 5 0 0 1 0 10c-2 0-3-1-6-5Z"/></svg>Infinite graph</button>
+            <button id="example-knight" type="button" role="tab" aria-selected="false" aria-controls="example-knight-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20h13v-4c0-5-2-8-6-10l-4-2v4l-4 5 2 3 5-3-2 7"/><path class="icon-accent" d="M11 10h.1"/></svg>Knight’s moves</button>
           </div>
           <div id="example-hanoi-panel" role="tabpanel" aria-labelledby="example-hanoi">
             <div class="views-pair">
@@ -289,10 +296,9 @@
               </div>
             </div>
           </div>
-          <div id="example-infinite-panel" role="tabpanel" aria-labelledby="example-infinite" hidden>
-            <h3>Seven ways out of every tile</h3>
-            <p>Walk between neighboring heptagons. The hyperbolic tiling continues beyond every layer you can see.</p>
-            <div class="infinite-graph-host" data-infinite-graph></div>
+          <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" hidden>
+            <h3>An infinite chessboard</h3>
+            <div data-knight-graph></div>
           </div>
         </div>
       </div>
@@ -301,7 +307,7 @@
     <section id="gallery" class="home-gallery" aria-labelledby="gallery-title">
       <div class="frame gallery-intro">
         <h2 id="gallery-title">Graph gallery<span>.</span></h2>
-        <p>Hover a vertex to see that position. Click or tap to make the move.</p>
+        <p>Explore one move at a time or see how hundreds of positions connect.</p>
       </div>
       <div class="gallery-workspace frame">
         <aside class="gallery-catalog" aria-label="Choose a graph">
@@ -322,12 +328,11 @@
               <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
             </div>
             <div class="gallery-views" role="group" aria-label="Gallery view">
-              <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Together</button>
-              <button type="button" id="viewGraph" aria-pressed="false" aria-controls="neighborhood">Graph</button>
-              <button type="button" id="viewInfinite" aria-pressed="false" aria-controls="galleryInfinite">Infinite</button>
+              <button type="button" id="viewPosition" aria-pressed="true" aria-controls="galleryPosition neighborhood">Neighbors</button>
+              <button type="button" id="viewGraph" aria-pressed="false" aria-controls="galleryPosition galleryOverview">Graph overview</button>
             </div>
           </header>
-          <div class="gallery-deck" id="galleryDeck">
+          <div class="gallery-deck" id="galleryDeck" data-view="together">
             <div class="gallery-display">
               <div class="gallery-stage" id="galleryStage" data-view="together">
                 <div class="gallery-position-frame" id="galleryPosition">
@@ -335,6 +340,7 @@
                   <span id="positionStatus" class="position-status" hidden></span>
                 </div>
                 <div id="neighborhood" class="neighborhood"></div>
+                <div id="galleryOverview" class="state-overview" hidden></div>
               </div>
               <div class="gallery-timeline">
                 <label for="stepSlider" id="stepCap">Step 0 / 0</label>
@@ -352,9 +358,6 @@
               <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
               <p id="mainError" class="main-error" hidden role="alert"></p>
             </div>
-          </div>
-          <div class="gallery-infinite" id="galleryInfinite" hidden>
-            <div data-infinite-graph data-depth="5" aria-label="Infinite hyperbolic graph"></div>
           </div>
           <p id="graphFact" class="gallery-fact" hidden></p>
           <div class="gallery-utilities" id="galleryUtilities">
@@ -442,7 +445,7 @@
   <script src="project-guide.js"></script>
   <script src="navigation.js?v=1"></script>
   <script src="app.js?v=gallery"></script>
-  <script src="lab-modes.js?v=two-projections"></script>
+  <script src="lab-modes.js?v=knight-1"></script>
   <script src="hanoi-model.js"></script>
   <script src="hanoi-graph.js?v=theme"></script>
   <script src="hanoi-board.js?v=theme"></script>
@@ -451,7 +454,7 @@
   <script src="slide-demo.js?v=theme"></script>
   <script src="lights-out.js?v=1"></script>
   <script src="puzzle-examples.js?v=puzzle-gallery"></script>
-  <script src="infinite-graph.js?v=1"></script>
+  <script src="knight-graph.js?v=1"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>
   <script defer src="gallery/cayley_prepare.js?v=paired-1"></script>
@@ -460,6 +463,8 @@
   <script defer src="gallery/puzzle_3d.js?v=paired-1"></script>
   <script defer src="gallery/permutation-diagrams.js?v=paired-1"></script>
   <script defer src="gallery/neighborhood.js?v=paired-1"></script>
-  <script defer src="gallery/gallery.js?v=paired-1"></script>
+  <script defer src="gallery/overview-model.js?v=1"></script>
+  <script defer src="gallery/overview.js?v=1"></script>
+  <script defer src="gallery/gallery.js?v=overview-1"></script>
 </body>
 </html>

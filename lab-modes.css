@@ -44,6 +44,9 @@
   background-image: radial-gradient(var(--lab-grid, #aca3c749) .7px, transparent .85px);
   background-size: 16px 16px;
 }
+#hero-knight-toggle { line-height: 1.2; min-height: 44px; text-align: start; }
+#hero-knight-panel h2 { font-size: clamp(22px, 2vw, 29px); letter-spacing: -.045em; line-height: 1.08; }
+#hero-knight-panel > p { margin: 5px 0 12px; font-size: 15px; color: var(--muted); }
 .lab-heading {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
