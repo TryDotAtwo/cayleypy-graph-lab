@@ -1,8 +1,5 @@
 .project-directions {
-  /* Balance the visible heading against the lower divider. */
-  --guide-heading-offset: clamp(2.5px, .26vw, 4px);
-  padding-block: calc(var(--section-top-space) - var(--guide-heading-offset))
-                 calc(var(--section-top-space) + var(--guide-heading-offset));
+  padding-block: var(--section-heading-space) var(--section-space);
   border-top: 1px solid var(--line);
 }
 .directions-layout {

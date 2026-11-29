@@ -3,7 +3,10 @@
   const byId = id => document.getElementById(id);
 
   const board = byId("board");
+  const boardHeading = board.querySelector(".section-heading");
+  const community = byId("community");
   const footer = document.querySelector("body > footer");
+  const hero = byId("graph-lab");
   const sections = [
     ["graph-lab", ".pitch", {last: "#experiments"}],
     ["experiments", "#experiments", {tabs: ".mode-tabs [role=tab]"}],
@@ -24,16 +27,25 @@
   const header = document.querySelector(".topbar");
   function measureAnchors() {
     board.style.setProperty("--footer-height", footer.getBoundingClientRect().height + "px");
+    // Count the existing space above the board before adding room below the community card.
+    const boardStartSpace = boardHeading.getBoundingClientRect().top - board.getBoundingClientRect().top;
+    community.style.setProperty("--board-start-space", boardStartSpace + "px");
     const headerHeight = header.getBoundingClientRect().height;
     const pageInset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
     const viewportHeight = root.clientHeight - headerHeight;
     for (const {first, last, heading, targets} of sections) {
       const start = first.getBoundingClientRect();
       const end = last.getBoundingClientRect();
+      const contentBottom = Math.max(start.bottom, end.bottom);
+      if (targets[0] === hero) {
+        // Extend the space after the first screen without moving its centered content.
+        const endSpace = hero.getBoundingClientRect().bottom - contentBottom;
+        hero.style.setProperty("--hero-end-space", endSpace + "px");
+      }
       // The visible heading starts just below the top of its text box.
       const headingInset = heading ? parseFloat(getComputedStyle(heading).fontSize) * 0.11 : 0;
       const contentTop = Math.min(start.top, end.top) + headingInset;
-      const contentHeight = Math.max(start.bottom, end.bottom) - contentTop;
+      const contentHeight = contentBottom - contentTop;
       const room = viewportHeight - contentHeight;
       const desiredTop = headerHeight + (room >= 0 ? room / 2 : 14);
       for (const target of targets) {

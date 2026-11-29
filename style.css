@@ -4,7 +4,14 @@
 :root[data-theme="dark"]{color-scheme:dark;--paper:#18191d;--ink:#f5f0e8;--muted:#bdb9c4;--line:#43434c;--accent:#ff967d;--orange:#ff805f;--secondary-surface:#1f2026;--quiet-bg:#282930;--subtle-edge:#50515c;--control-edge:#777781;--button-hover:#e2d8d0;--button-ink:#212125;--focus:#bcadff;--shadow:#0007;--logo-ink:#221e25}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:95px}
-:root{--section-top-space:clamp(40px,5vw,76px);--header-height:77px}
+:root{
+  --section-space:clamp(64px,8.35vw,126px);
+  --section-heading-space:calc(var(--section-space) - clamp(4.5px,.49vw,8px));
+  --header-height:77px;
+}
+@media(min-width:1050px) and (max-height:850px){
+  :root{--section-space:clamp(64px,6.5vw,100px)}
+}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--display);font-size:16px;-webkit-font-smoothing:antialiased}
 button,a{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -54,6 +61,7 @@ img{display:block;max-width:100%}
 #project-menu a{display:block;padding:12px;border-radius:5px;font-size:14px;font-weight:530}
 #project-menu a:hover{background:var(--quiet-bg);color:var(--accent)}
 .hero{display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);gap:clamp(30px,4vw,80px);align-items:center;align-content:center;min-height:calc(100svh - var(--header-height));padding-block:14px}
+.hero{margin-block-end:max(0px,calc(var(--section-space) - var(--hero-end-space,var(--section-space))))}
 .pitch{padding-bottom:5px}
 h1{font-size:clamp(72px,7.95vw,128px);line-height:.95;letter-spacing:-.062em;font-weight:710}
 h1 em,.community h2 em{font-family:Instrument,Georgia,serif;font-style:italic;font-weight:400}
@@ -73,7 +81,7 @@ h1 em{color:var(--accent);letter-spacing:-.044em;font-size:1.14em;line-height:.9
 [data-theme="dark"] .lab{border-color:var(--subtle-edge);background:#242330;box-shadow:0 3px 0 #0002}
 .close,.mobile-toggle{align-items:center;justify-content:center}
 .close:hover{background:var(--quiet-bg)}
-.work-section{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-block:clamp(48px,5vw,75px) clamp(56px,6.5vw,100px);background:var(--secondary-surface)}
+.work-section{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-block:var(--section-heading-space) var(--section-space);background:var(--secondary-surface)}
 .section-heading{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:27px}
 .section-heading h2{font-size:clamp(36px,4.35vw,67px);line-height:1.03;letter-spacing:-.054em;font-weight:680}
 .section-heading h2 span{color:var(--accent)}
@@ -94,7 +102,7 @@ h1 em{color:var(--accent);letter-spacing:-.044em;font-size:1.14em;line-height:.9
 .paper:hover h3{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .paper p{font-size:clamp(16px,1.22vw,19px);line-height:1.42;max-width:40ch;color:#4c514a;letter-spacing:-.02em}
 [data-theme="dark"] .paper p{color:var(--muted)}
-.community{padding-block:clamp(54px,6vw,95px) 0}
+.community{padding-block:var(--section-space) max(0px,calc(var(--section-space) - var(--board-start-space,var(--section-space))))}
 .community-panel{display:grid;grid-template-columns:1.13fr .87fr;align-items:center;gap:22px;padding:clamp(30px,4.8vw,78px);background:#292a40;color:#faf9f5;border-radius:24px;overflow:hidden}
 .community-copy h2{font-size:clamp(58px,6.7vw,106px);font-weight:710;letter-spacing:-.072em;line-height:.94}
 .community-copy h2 em{color:#ded1ff;font-size:1.13em;letter-spacing:-.037em}
@@ -137,7 +145,6 @@ body:has(dialog[open]){overflow:hidden}
   h1{font-size:clamp(58px,8.1vw,77px)}
   .pitch>p{font-size:17px}
   .hero-actions{gap:16px}
-  .work-section{padding-block:48px 58px}
   .people{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:24px}
   .community-panel{grid-template-columns:1.25fr .75fr}
   .cat-print{width:100%}
@@ -170,13 +177,11 @@ body:has(dialog[open]){overflow:hidden}
   .lab{border-radius:16px}
   .section-heading{margin-bottom:22px}
   .section-heading h2{font-size:clamp(33px,6.5vw,47px)}
-  .work-section{padding-block:34px 43px}
   .paper-grid{grid-template-columns:1fr;gap:29px}
   .paper>img{max-height:265px}
   .paper-info{padding-top:12px}
   .paper h3{font-size:26px}
   .paper p{max-width:50ch}
-  .community{padding-top:37px}
   .community-panel{grid-template-columns:1fr;gap:30px;padding:31px 24px;border-radius:19px}
   .community-copy h2{font-size:64px}
   .community-copy>p{margin-top:17px}
