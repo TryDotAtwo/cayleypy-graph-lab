@@ -6,7 +6,7 @@
   const orange = "#bc4226";
   const violet = "#6453ba";
 
-  function mount(canvas, {onPick = () => {}} = {}) {
+  function mount(canvas, {onPick = () => {}, spatial = false} = {}) {
     const {goal, words, neighbors, distance} = window.CayleyLabModel;
     const ctx = canvas.getContext("2d");
     const layout = new Map();
@@ -17,11 +17,10 @@
     for (const word of words) {
       const depth = distance(word);
       const [a, b, c, d] = Array.from(goal, value => word.indexOf(value));
-      const u = (a - b - c + d) / 2;
-      const v = (a + b - c - d - 2 * (a - b + c - d)) / Math.sqrt(20);
-      const angle = depth === 6 ? -Math.PI / 2 : Math.atan2(v, u) - 0.27;
+      const x = (a + b - c - d) / 2, y = (a - b + c - d) / 2, z = (a - b - c + d) / 2;
+      const angle = depth === 6 ? -Math.PI / 2 : Math.atan2((x - 2*y) / Math.sqrt(5), z) - 0.27;
       const radius = depth / 6;
-      layout.set(word, {depth, radius, angle});
+      layout.set(word, {depth, radius, angle, x, y, z});
       for (const next of neighbors(word)) {
         if (distance(next) > depth) edges.push([word, next]);
       }
@@ -31,12 +30,26 @@
     let width = 0, height = 0, centerX = 0, radius = 1, pen = 1;
     let points = new Map();
     let disposed = false;
+    const idleCursor = spatial ? "grab" : "default";
+    const solid = spatial ? window.CayleyPermutohedron.mount(canvas, layout, neighbors, () => {
+      hover = null;
+      paint();
+    }) : null;
     const screen = n => ({
       x: centerX + radius * n.radius * Math.cos(n.angle),
       y: height / 2 + radius * n.radius * Math.sin(n.angle)
     });
 
     function trace(from, to, arrow = false) {
+      if (solid) {
+        const p = points.get(from), q = points.get(to);
+        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+        if (arrow) {
+          const dx = q.x - p.x, dy = q.y - p.y;
+          drawArrow({x:p.x+dx*0.61, y:p.y+dy*0.61}, Math.atan2(dy,dx), Math.min(6*pen,Math.hypot(dx,dy)*0.36));
+        }
+        return;
+      }
       let a = layout.get(from), b = layout.get(to);
       const inward = a.depth > b.depth;
       if (inward) [a, b] = [b, a];
@@ -57,9 +70,12 @@
       if (!arrow) return;
       const t = inward ? 0.4 : 0.6;
       const tip = pointAt(t), behind = pointAt(t + (inward ? 0.025 : -0.025));
-      const heading = Math.atan2(tip.y - behind.y, tip.x - behind.x);
+      drawArrow(tip, Math.atan2(tip.y - behind.y, tip.x - behind.x), 6 * pen);
+    }
+
+    function drawArrow(tip, heading, length) {
       const dx = Math.cos(heading), dy = Math.sin(heading);
-      const length = 6 * pen, wing = 3.4 * pen;
+      const wing = length * (3.4 / 6);
       ctx.fillStyle = ctx.strokeStyle;
       ctx.beginPath();
       ctx.moveTo(tip.x + dx * pen, tip.y + dy * pen);
@@ -119,18 +135,28 @@
       ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = ctx.lineJoin = "round";
+      if (solid) points = solid.project(ctx, centerX, height / 2, radius);
       const growth = mode === "growth", walks = mode === "walks", paths = mode === "paths";
       const current = points.get(word), target = points.get(goal);
       const adjacent = neighbors(word);
       const route = new Set(paths ? path : []);
       const shell = key => growth && layout.get(key).depth === layer;
 
-      for (let d = 1; d <= 6; d++) ring(d, "#cfc9dd", 0.8 * pen);
-      if (growth && layer > 0) ring(layer, "#9888c9", 1.7 * pen);
+      if (!solid) {
+        for (let d = 1; d <= 6; d++) ring(d, "#cfc9dd", 0.8 * pen);
+        if (growth && layer > 0) ring(layer, "#9888c9", 1.7 * pen);
+      }
 
       ctx.strokeStyle = "#a6a0b1";
       ctx.lineWidth = 1.22 * pen;
-      for (const [a, b] of edges) trace(a, b);
+      for (const [a, b] of edges) {
+        if (solid) {
+          const front = solid.frontEdge(a,b);
+          ctx.strokeStyle = front ? "#716983" : "#b8b0c3";
+          ctx.lineWidth = (front ? 1.7 : 1.15) * pen;
+        }
+        trace(a, b);
+      }
       if (paths) {
         ctx.strokeStyle = orange;
         ctx.lineWidth = 2.9 * pen;
@@ -151,7 +177,7 @@
       for (const [key, p] of points) {
         if (key === word || key === goal) continue;
         const highlighted = shell(key) || (walks && adjacent.includes(key));
-        const color = route.has(key) ? orange : highlighted ? violet : "#625d73";
+        const color = route.has(key) ? orange : highlighted ? violet : solid && !solid.frontNode(key) ? "#938a9e" : "#625d73";
         const size = key === hover ? 4.7 : highlighted ? 3.8 : 2.8;
         if (walks && highlighted) dot(p, (size + 1.05) * pen, "#f8f5fb");
         dot(p, size * pen, key === hover ? ink : color);
@@ -176,7 +202,7 @@
       const rect = canvas.getBoundingClientRect();
       width = rect.width;
       height = rect.height;
-      centerX = width * (width < 400 ? 0.455 : 0.5);
+      centerX = width * (!solid && width < 400 ? 0.455 : 0.5);
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const w = Math.max(1, Math.round(width * dpr));
       const h = Math.max(1, Math.round(height * dpr));
@@ -184,9 +210,9 @@
         canvas.width = w;
         canvas.height = h;
       }
-      radius = Math.max(1, Math.min(width * 0.27, height * 0.45));
+      radius = Math.max(1, Math.min(width * (solid ? 0.3 : 0.27), height * 0.45));
       pen = Math.max(0.68, Math.min(1.28, radius / 96));
-      points = new Map(words.map(key => [key, screen(layout.get(key))]));
+      if (!solid) points = new Map(words.map(key => [key, screen(layout.get(key))]));
       paint();
     }
 
@@ -202,19 +228,21 @@
       return neighbors(word).includes(nearest) ? nearest : null;
     }
     function move(event) {
+      if (solid?.isDragging()) return;
       const next = event.pointerType === "touch" ? null : pick(event);
       if (next === hover) return;
       hover = next;
-      canvas.style.cursor = next ? "pointer" : "default";
+      canvas.style.cursor = next ? "pointer" : idleCursor;
       paint();
     }
     function leave() {
       if (hover === null) return;
       hover = null;
-      canvas.style.cursor = "default";
+      canvas.style.cursor = idleCursor;
       paint();
     }
     function click(event) {
+      if (solid?.consumeDragClick()) return;
       const next = pick(event);
       if (next) onPick(next);
     }
@@ -233,11 +261,11 @@
       }
       layer = Number.isInteger(next.layer) && next.layer >= 0 && next.layer <= 6 ? next.layer : null;
       hover = null;
-      canvas.style.cursor = "default";
-      canvas.setAttribute("aria-label", "24-state adjacent-swap graph. Current state " + word + ", goal " + goal +
+      canvas.style.cursor = idleCursor;
+      canvas.setAttribute("aria-label", (solid ? "3D permutohedron. Drag or use arrow keys to rotate. " : "") + "24-state adjacent-swap graph. Current state " + word + ", goal " + goal +
         ", distance " + distance(word) + "." + (mode === "growth" && layer !== null ? " Distance layer " + layer + " is highlighted." : mode === "walks" ? " Possible moves lead to " + neighbors(word).join(", ") + "." : "") +
         (trail.length > 1 ? " Recent walk: " + trail.join(" to ") + "." : ""));
-      paint();
+      if ((!width || !height) && !canvas.hidden) resize(); else paint();
     }
     canvas.setAttribute("role", "img");
     const observer = new ResizeObserver(resize);
@@ -252,6 +280,7 @@
       destroy() {
         disposed = true;
         observer.disconnect();
+        solid?.destroy();
         canvas.removeEventListener("pointermove", move);
         canvas.removeEventListener("pointerleave", leave);
         canvas.removeEventListener("click", click);

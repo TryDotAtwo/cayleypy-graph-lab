@@ -7,6 +7,8 @@
   const panel = byId("lab-panel");
   const primary = byId("action-primary");
   const secondary = byId("action-secondary");
+  const flatCanvas = byId("shared-graph"), solidCanvas = byId("shared-solid");
+  const flatButton = byId("lab-view-2d"), solidButton = byId("lab-view-3d");
   const modes = {
     paths: {
       title: "Find the way to 1234",
@@ -31,12 +33,13 @@
     }
   };
 
-  let mode = "paths";
+  let mode = "paths", spatial = false;
   let word = "4312";
   let startWord = word;
   let layer = model.distance(word);
   const walkHistory = [];
-  const graph = window.UnifiedGraph.mount(byId("shared-graph"), {onPick: move});
+  const flat = window.UnifiedGraph.mount(flatCanvas, {onPick: move});
+  const solid = window.UnifiedGraph.mount(solidCanvas, {onPick: move, spatial: true});
 
   function pick(items) {
     return items[Math.floor(Math.random() * items.length)];
@@ -101,7 +104,8 @@
     secondary.disabled = false;
     switch (mode) {
       case "paths":
-        caption = "Each ring is one swap farther from the sorted order.";
+        caption = spatial ? "The orange path reaches 1234 in the fewest swaps. Drag to rotate." :
+          "Each ring is one swap farther from the sorted order.";
         action = distance ? "Step toward 1234" : "Replay path";
         other = "New start";
         break;
@@ -128,8 +132,21 @@
     primary.textContent = action;
     secondary.textContent = other;
     const trail = mode === "walks" ? [...walkHistory.slice(-3), word] : [];
-    graph.setView({word, path, layer, mode, trail});
+    const state = {word, path, layer, mode, trail};
+    flat.setView(state);
+    solid.setView(state);
   }
+
+  function setProjection(in3D) {
+    spatial = in3D;
+    flatCanvas.hidden = spatial;
+    solidCanvas.hidden = !spatial;
+    flatButton.setAttribute("aria-pressed", String(!spatial));
+    solidButton.setAttribute("aria-pressed", String(spatial));
+    render();
+  }
+  flatButton.addEventListener("click", () => setProjection(false));
+  solidButton.addEventListener("click", () => setProjection(true));
 
   primary.addEventListener("click", () => {
     if (mode === "growth") {

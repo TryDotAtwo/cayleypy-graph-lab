@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f5">
-  <meta name="description" content="Find a shortest path, count distance layers, and play the Tower of Hanoi on its full state graph. Explore the research, code, and community behind CayleyPy.">
+  <meta name="description" content="Explore a permutation graph in 2D or 3D, then play the Tower of Hanoi and sliding tiles on their full state graphs.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="CayleyPy — Big graphs. Short paths.">
-  <meta property="og:description" content="Walk a permutation graph and play the Tower of Hanoi alongside the graph of all 27 positions.">
+  <meta property="og:description" content="See one permutation graph in 2D or 3D. Play the Tower of Hanoi and sliding tiles alongside their state graphs.">
   <meta property="og:image" content="https://trydotatwo.github.io/cayleypy-graph-lab/assets/cayleypy-preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -15,10 +15,11 @@
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="lab-modes.css?v=hanoi">
+  <link rel="stylesheet" href="lab-modes.css?v=two-views">
   <link rel="stylesheet" href="project-guide.css">
-  <link rel="stylesheet" href="graph-views.css?v=hanoi">
-  <link rel="stylesheet" href="hanoi-board.css">
+  <link rel="stylesheet" href="graph-views.css?v=preview">
+  <link rel="stylesheet" href="hanoi-board.css?v=preview">
+  <link rel="stylesheet" href="slide-demo.css">
   <link rel="stylesheet" href="research.css">
 </head>
 <body>
@@ -77,9 +78,14 @@
             <div class="lab-heading">
               <h2 id="lab-title">Find the way to 1234</h2>
               <span id="lab-status" role="status">4312 · 5 swaps away</span>
+              <div id="lab-view" role="group" aria-label="Graph view">
+                <button id="lab-view-2d" type="button" aria-pressed="true" aria-controls="shared-graph">2D</button>
+                <button id="lab-view-3d" type="button" aria-pressed="false" aria-controls="shared-solid">3D</button>
+              </div>
             </div>
             <div class="lab-stage">
               <canvas id="shared-graph" role="img" aria-describedby="lab-caption" aria-label="Adjacent-swap graph centered on 1234">Twenty-four permutations arranged by their distance from 1234.</canvas>
+              <canvas id="shared-solid" role="img" aria-describedby="lab-caption" aria-label="3D permutohedron of the same adjacent-swap graph" tabindex="0" hidden>The same twenty-four permutations, with the same edges, form a permutohedron.</canvas>
             </div>
             <p id="lab-caption">Each ring is one swap farther from the sorted order.</p>
             <div class="lab-controls">
@@ -175,32 +181,64 @@
     <section id="graph-views" class="graph-views" aria-labelledby="views-title">
       <div class="frame">
         <div class="views-intro">
-          <div class="section-heading"><h2 id="views-title">The Tower of Hanoi<span>.</span></h2></div>
-          <p>One dot is one arrangement of the disks. One edge is one legal move.</p>
+          <div class="section-heading"><h2 id="views-title">Puzzles as graphs<span>.</span></h2></div>
+          <p>One dot is one position. One edge is one legal move.</p>
         </div>
         <div class="views-card">
-          <div class="views-pair">
-            <figure class="views-figure views-flat">
-              <figcaption>All 27 positions</figcaption>
-              <p class="views-note">Pick a dot to set the disks.</p>
-              <canvas id="hanoi-graph" role="img" aria-label="Tower of Hanoi state graph">The 27 positions and 39 legal transitions of the three-disk puzzle.</canvas>
-            </figure>
-            <figure class="views-figure views-spatial">
-              <figcaption>Move the stack to C</figcaption>
-              <p class="views-note">Tap a peg, then a destination.</p>
-              <div id="hanoi-board"></div>
-            </figure>
-            <span class="views-equals" aria-hidden="true">=</span>
+          <div class="example-tabs" role="tablist" aria-label="Puzzle examples">
+            <button id="example-hanoi" type="button" role="tab" aria-selected="true" aria-controls="example-hanoi-panel">Tower of Hanoi</button>
+            <button id="example-slide" type="button" role="tab" aria-selected="false" aria-controls="example-slide-panel" tabindex="-1">Sliding tiles</button>
           </div>
-          <div class="views-controls">
-            <div class="views-position">
-              <label for="hanoi-state">Position</label>
-              <select id="hanoi-state"><option value="AAA">AAA</option></select>
-              <p id="hanoi-status" role="status">AAA · 7 moves to C</p>
+          <div id="example-hanoi-panel" role="tabpanel" aria-labelledby="example-hanoi">
+            <div class="views-pair">
+              <figure class="views-figure views-flat">
+                <figcaption>All 27 positions</figcaption>
+                <p class="views-note">Hover to preview. Click or tap to pick.</p>
+                <canvas id="hanoi-graph" role="img" aria-label="Tower of Hanoi state graph">The 27 positions and 39 legal transitions of the three-disk puzzle.</canvas>
+              </figure>
+              <figure class="views-figure views-spatial">
+                <figcaption>Move the stack to C</figcaption>
+                <p class="views-note">Tap a peg, then a destination.</p>
+                <div id="hanoi-board"></div>
+              </figure>
+              <span class="views-equals" aria-hidden="true">=</span>
             </div>
-            <div class="views-actions">
-              <button id="hanoi-step" type="button" aria-controls="hanoi-graph hanoi-board">Step toward C</button>
-              <button id="hanoi-reset" type="button" aria-controls="hanoi-graph hanoi-board">Reset</button>
+            <div class="views-controls">
+              <div class="views-position">
+                <label for="hanoi-state">Position</label>
+                <select id="hanoi-state"><option value="AAA">AAA</option></select>
+                <p id="hanoi-status" role="status">AAA · 7 moves to C</p>
+              </div>
+              <div class="views-actions">
+                <button id="hanoi-step" type="button" aria-controls="hanoi-graph hanoi-board">Step toward C</button>
+                <button id="hanoi-reset" type="button" aria-controls="hanoi-graph hanoi-board">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div id="example-slide-panel" role="tabpanel" aria-labelledby="example-slide" hidden>
+            <div class="views-pair">
+              <figure class="views-figure views-flat">
+                <figcaption>All 12 reachable positions</figcaption>
+                <p class="views-note">Hover to preview. Click or tap to pick.</p>
+                <canvas id="slide-graph" role="img" aria-label="Two-by-two sliding puzzle state graph">A cycle of twelve positions linked by slides into the empty square.</canvas>
+              </figure>
+              <figure class="views-figure views-spatial">
+                <figcaption>Slide the numbered tiles</figcaption>
+                <p class="views-note">Tap a tile next to the empty square.</p>
+                <div id="slide-board"></div>
+              </figure>
+              <span class="views-equals" aria-hidden="true">=</span>
+            </div>
+            <div class="views-controls">
+              <div class="views-position">
+                <label for="slide-state">Position</label>
+                <select id="slide-state"></select>
+                <p id="slide-status" role="status"></p>
+              </div>
+              <div class="views-actions">
+                <button id="slide-step" type="button" aria-controls="slide-graph slide-board">Step toward solved</button>
+                <button id="slide-reset" type="button" aria-controls="slide-graph slide-board">Reset</button>
+              </div>
             </div>
           </div>
         </div>
@@ -265,13 +303,16 @@
   </dialog>
   <script src="resources.js"></script>
   <script src="lab-model.js"></script>
-  <script src="graph-field.js?v=hanoi"></script>
+  <script src="permutohedron.js"></script>
+  <script src="graph-field.js?v=two-views"></script>
   <script src="project-guide.js"></script>
   <script src="app.js"></script>
-  <script src="lab-modes.js?v=hanoi"></script>
+  <script src="lab-modes.js?v=two-views"></script>
   <script src="hanoi-model.js"></script>
-  <script src="hanoi-graph.js"></script>
-  <script src="hanoi-board.js"></script>
-  <script src="hanoi-demo.js"></script>
+  <script src="hanoi-graph.js?v=preview"></script>
+  <script src="hanoi-board.js?v=preview"></script>
+  <script src="hanoi-demo.js?v=preview"></script>
+  <script src="slide-demo.js"></script>
+  <script src="puzzle-examples.js"></script>
 </body>
 </html>

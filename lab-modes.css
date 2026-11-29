@@ -31,13 +31,16 @@
   background-size: 16px 16px;
 }
 .lab-heading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: "title projection" "status projection";
+  align-items: start;
+  align-content: start;
+  gap: 4px 9px;
   min-height: 48px;
 }
 #lab-title {
+  grid-area: title;
   margin: 0;
   font-size: clamp(20px, 1.7vw, 26px);
   font-weight: 660;
@@ -45,20 +48,41 @@
   letter-spacing: -.048em;
 }
 #lab-status {
+  grid-area: status;
   flex: none;
   font: 12px/1.4 var(--mono);
   letter-spacing: -.025em;
   color: #4d4959;
 }
+#lab-view {
+  grid-area: projection;
+  justify-self: end;
+  display: flex;
+  padding: 2px;
+  border: 1px solid #b9b3cb;
+  border-radius: 100px;
+  background: #f9f7fc;
+}
+#lab-view button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px 7px;
+  border-radius: 100px;
+  font: 600 13px/1 var(--display);
+  color: #554e65;
+}
+#lab-view button[aria-pressed="true"] { color: white; background: #393448; }
+#lab-view button:hover:not([aria-pressed="true"]) { background: #e8e3f1; }
 .lab-stage {
   height: clamp(214px, 19.5vw, 300px);
 }
-#shared-graph {
+#shared-graph, #shared-solid {
   display: block;
   width: 100%;
   height: 100%;
   touch-action: manipulation;
 }
+#shared-solid { cursor: grab; touch-action: pan-y; outline-offset: -4px; }
 #lab-caption {
   min-height: 2.7em;
   max-width: 64ch;
@@ -140,8 +164,10 @@
 }
 @media (max-width: 470px) {
   .mode-tabs { gap: 1px; }
+  .lab-heading { min-height: 62px; }
 }
 @media (max-width: 355px) {
+  #lab-title { font-size: 18px; }
   .lab-controls { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
   .action-secondary { padding-inline: 6px; font-size: 14px; }
   #lab-resources { display: grid; grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); column-gap: 8px; }

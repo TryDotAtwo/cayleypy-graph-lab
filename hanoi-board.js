@@ -36,11 +36,15 @@
       targets.append(button);
       return button;
     });
-    field.append(art,targets);
+    const previewLabel=document.createElement('span');
+    previewLabel.className='hn-preview';
+    previewLabel.setAttribute('aria-hidden','true');
+    previewLabel.hidden=true;
+    field.append(art,targets,previewLabel);
     root.classList.add('hn-board');
     root.replaceChildren(field);
     const ctx=art.getContext('2d'), motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let word='AAA', selected=null, animation=null, frame=0, width=0, height=0, disposed=false;
+    let word='AAA', preview=null, selected=null, animation=null, frame=0, width=0, height=0, disposed=false;
 
     function paint(now=performance.now()) {
       if (!width || !height || disposed) return;
@@ -101,16 +105,18 @@
 
       const t=animation ? Math.min(1,Math.max(0,(now-animation.started)/500)) : 1;
       if (motion.matches || t>=1) animation=null;
+      const displayed=preview ?? word;
+      const moving=preview ? null : animation;
       for (const peg of pegs) {
-        const x=pegX(peg), stack=stackAt(word,peg,animation?.disk);
+        const x=pegX(peg), stack=stackAt(displayed,peg,moving?.disk);
         // The shaft terminates inside the uppermost disk's actual central hole.
         ellipse(x,floorY,7,2.7,'#bd9871');
         rod(x,floorY);
         stack.forEach((d,i)=>disk(d,x,floorY-thick*(i+1)));
         if (stack.length) rod(x,floorY-thick*stack.length);
       }
-      if (animation) {
-        const m=animation, x1=pegX(m.from), x2=pegX(m.to), high=13;
+      if (moving) {
+        const m=moving, x1=pegX(m.from), x2=pegX(m.to), high=13;
         let x=x1, y=high, peg=null;
         if (t<.30) {
           y=blend(m.y1,high,smooth(t/.30)); peg=m.from;
@@ -154,11 +160,24 @@
       if (selected===peg) { selected=null; sync(); return; }
       if (selected && moves.some(m=>m.from===selected && m.to===peg)) {
         const from=selected;
-        selected=null; sync();
+        selected=null;
         if (onMove) onMove(from,peg);
+        sync();
       } else if (moves.some(m=>m.from===peg)) {
         selected=peg; sync();
       }
+    }
+    function showPreview(next) {
+      preview=next && next!==word ? next : null;
+      if (preview) root.dataset.preview=preview;
+      else delete root.dataset.preview;
+      previewLabel.hidden=!preview;
+      previewLabel.textContent=preview ? 'Preview '+preview : '';
+    }
+    function setPreview(next) {
+      if (next===preview) return;
+      showPreview(next);
+      paint();
     }
     function setState(next,{fromWord}={}) {
       if (typeof next!=='string' || !/^[ABC]{3}$/.test(next)) throw new RangeError('Invalid Hanoi configuration');
@@ -172,12 +191,13 @@
       }
       word=next;
       root.dataset.state=word;
+      showPreview(null);
       sync(); paint();
     }
     targets.addEventListener('click',click);
     const observer=new ResizeObserver(resize); observer.observe(art);
     setState(word); resize();
-    return {setState, destroy() {
+    return {setState, setPreview, destroy() {
       disposed=true;observer.disconnect();cancelAnimationFrame(frame);targets.removeEventListener('click',click);
     }};
   }

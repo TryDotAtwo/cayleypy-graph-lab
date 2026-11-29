@@ -11,12 +11,15 @@
   let word = initial;
 
   picker.replaceChildren(...model.words.map(state => new Option(state, state)));
-  const graph = window.HanoiGraph.mount(canvas, {onPick: pick});
   const board = window.HanoiBoard.mount(document.getElementById("hanoi-board"), {
     onMove(from, to) {
       const move = model.moves(word).find(candidate => candidate.from === from && candidate.to === to);
       if (move) pick(move.word);
     }
+  });
+  const graph = window.HanoiGraph.mount(canvas, {
+    onPick: pick,
+    onPreview: position => board.setPreview(position)
   });
 
   function pick(next) {

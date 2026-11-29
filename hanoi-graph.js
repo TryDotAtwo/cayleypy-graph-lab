@@ -22,7 +22,7 @@
     return {x, y};
   }
 
-  function mount(canvas, {onPick = () => {}} = {}) {
+  function mount(canvas, {onPick = () => {}, onPreview = () => {}} = {}) {
     const {words, moves} = window.HanoiModel;
     const ctx = canvas.getContext("2d");
     const grid = new Map(words.map(word => [word, gridPoint(word)]));
@@ -126,13 +126,16 @@
       }
       return result;
     }
-    function move(event) {
-      const next = event.pointerType === "touch" ? null : nearest(event);
+    function preview(next) {
       if (next === hover) return;
       hover = next; canvas.style.cursor = hover ? "pointer" : "default"; paint();
+      onPreview(hover);
+    }
+    function move(event) {
+      preview(event.pointerType === "touch" ? null : nearest(event));
     }
     function leave() {
-      if (hover) { hover = null; canvas.style.cursor = "default"; paint(); }
+      preview(null);
     }
     function pick(event) {
       const next = nearest(event);
@@ -149,7 +152,8 @@
         if (!grid.has(next)) return;
         word = next;
         arrival = adjacent.get(next).includes(fromWord) ? fromWord : null;
-        hover = null; paint();
+        if (hover) preview(null);
+        else paint();
       },
       destroy() {
         observer.disconnect();

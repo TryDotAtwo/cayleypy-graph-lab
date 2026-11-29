@@ -64,3 +64,22 @@
   .hn-board .hn-peg:not(:disabled):not([aria-pressed="true"]):hover span { background: #dfd8ec; }
 }
 .hn-board .hn-peg:focus-visible span { text-decoration: underline; text-underline-offset: .15em; }
+.hn-board[data-preview] .hn-peg span {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+.hn-preview {
+  position: absolute;
+  z-index: 1;
+  inset: 5px auto auto 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border: 1px solid #c6bdd7;
+  border-radius: 6px;
+  background: #faf7ff;
+  color: #4e4169;
+  font: 600 11px/1.2 var(--mono);
+  white-space: nowrap;
+  pointer-events: none;
+}
