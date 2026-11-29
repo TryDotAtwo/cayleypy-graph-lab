@@ -157,11 +157,14 @@ window.GalleryOverview = (() => {
     const toolbar = document.createElement("div");
     toolbar.className = "overview-toolbar";
     const stats = document.createElement("div");
+    stats.className = "overview-stats";
     stats.setAttribute("role", "status");
     const count = document.createElement("strong"), scope = document.createElement("span");
     count.className = "overview-count";
     scope.className = "overview-scope";
-    stats.append(count, scope);
+    const constraints = document.createElement("span");
+    constraints.className = "overview-constraints";
+    stats.append(count, scope, constraints);
     const depths = document.createElement("div"), distanceHeading = document.createElement("div");
     depths.className = "overview-distance";
     distanceHeading.className = "overview-distance-heading";
@@ -452,9 +455,16 @@ window.GalleryOverview = (() => {
       goalId = model.nodes.findIndex(node => stateKey(node.state) === goalKey);
       count.textContent = `${formatCount.format(model.nodes.length)} ${model.nodes.length === 1 ? "state" : "states"}`;
       const last = distance === fullModel.depthReached;
-      scope.textContent = last && fullModel.complete ? "All reachable states" :
-        last && fullModel.limit === "vertices" ? "Next layer would exceed 1,000" : distance === 1 ? "Neighbors" : "Complete distance layers";
-      if (model.sampled) scope.textContent += " · edges sampled";
+      const next = last ? fullModel.nextLayerCount : fullModel.layerCounts[distance + 1];
+      scope.textContent = next ?
+        `Next at ${distance + 1} ${distance ? "moves" : "move"} · ${formatCount.format(next)} new ${next === 1 ? "state" : "states"}` :
+        "All reachable states";
+      const threshold = formatCount.format(GalleryOverviewModel.VERTEX_THRESHOLD);
+      const capped = last && fullModel.limit === "vertices";
+      constraints.textContent = [
+        capped && `Next layer hits the ${threshold}-state limit`,
+        model.sampled && "Edges sampled"
+      ].filter(Boolean).join(" · ");
       const moves = `${distance} ${distance === 1 ? "move" : "moves"}`;
       depthLabel.textContent = moves;
       depthInput.min = String(fullModel.depthReached ? 1 : 0);
@@ -475,15 +485,16 @@ window.GalleryOverview = (() => {
       host.setAttribute("aria-busy", "true");
       count.textContent = "Mapping states…";
       scope.textContent = "";
+      constraints.textContent = "";
       depthLabel.textContent = "";
+      ctx?.clearRect(0, 0, baseWidth, baseHeight);
       try {
-        const result = await GalleryOverviewModel.build(graph, origin, {maxVertices: 1000, signal: request.signal});
+        const result = await GalleryOverviewModel.build(graph, origin, {signal: request.signal});
         if (!result || request.signal.aborted) return;
         fullModel = result;
         showDistance();
       } catch (error) {
         if (!request.signal.aborted) {
-          ctx?.clearRect(0, 0, baseWidth, baseHeight);
           count.textContent = "Graph unavailable";
           note.textContent = "";
           console.error(error);

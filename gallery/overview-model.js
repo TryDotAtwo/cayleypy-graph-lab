@@ -2,12 +2,14 @@
 window.GalleryOverviewModel = (() => {
   "use strict";
 
-  const MAX_VERTICES = 1000;
+  const VERTEX_THRESHOLD = 2000;
+  const DEFAULT_VERTEX_LIMIT = VERTEX_THRESHOLD - 1;
   const stateKey = state => state.join(",");
 
-  async function build(graph, start, {maxVertices = MAX_VERTICES, signal} = {}) {
+  async function build(graph, start, {maxVertices = DEFAULT_VERTEX_LIMIT, signal} = {}) {
     if (signal?.aborted) return null;
-    const vertexLimit = Number.isFinite(maxVertices) ? Math.max(1, Math.min(MAX_VERTICES, Math.floor(maxVertices))) : MAX_VERTICES;
+    const vertexLimit = Number.isFinite(maxVertices) ?
+      Math.max(1, Math.min(DEFAULT_VERTEX_LIMIT, Math.floor(maxVertices))) : DEFAULT_VERTEX_LIMIT;
     // Changing an exhibit can replace its generators while this build is yielding.
     const {id, kind, generator_names, generator_permutations} = graph;
     const moves = {id, kind, generator_names, generator_permutations};
@@ -19,12 +21,24 @@ window.GalleryOverviewModel = (() => {
     const layerCounts = [1], layerEnds = [1];
     let movesExamined = 0;
     let layerStart = 0;
-    let limit = null;
+    let nextLayerCount = 0;
     let sliceStart = performance.now();
+
+    function connect(source, target) {
+      const pair = Math.min(source, target) * vertexLimit + Math.max(source, target);
+      const existing = connections.get(pair);
+      if (existing) {
+        if (existing.source !== source) existing.bidirectional = true;
+      } else {
+        connections.set(pair, {source, target, bidirectional: source === target});
+      }
+    }
 
     while (layerStart < nodes.length) {
       const layerEnd = nodes.length;
       const nextDepth = layerCounts.length;
+      let draft = {ids: new Map(), nodes: [], edges: new Set()};
+      let excluded = null;
       for (let head = layerStart; head < layerEnd; head++) {
         const node = nodes[head];
         for (let generator = 0; generator < degree; generator++) {
@@ -36,44 +50,50 @@ window.GalleryOverviewModel = (() => {
           movesExamined++;
           const state = ExhibitMoves.apply(moves, node.state, generator);
           const key = stateKey(state);
-          let target = ids.get(key);
+          const accepted = ids.get(key);
+          if (accepted !== undefined) {
+            connect(head, accepted);
+            continue;
+          }
+          if (excluded) {
+            excluded.add(key);
+            continue;
+          }
+          let target = draft.ids.get(key);
           if (target === undefined) {
-            if (limit) continue;
-            if (nodes.length === vertexLimit) {
-              limit = "vertices";
+            target = layerEnd + draft.nodes.length;
+            if (target === vertexLimit) {
+              // This layer will not fit. Keep only the keys needed for its exact
+              // distinct count and still record edges within the accepted ball.
+              excluded = new Set(draft.ids.keys());
+              excluded.add(key);
+              draft = null;
               continue;
             }
-            target = nodes.length;
-            nodes.push({id: target, state, depth: nextDepth, parent: head, generator});
-            ids.set(key, target);
+            draft.ids.set(key, target);
+            draft.nodes.push({id: target, state, depth: nextDepth, parent: head, generator});
           }
-          // Finish scanning the accepted layer even after detecting overflow so
-          // its connections to itself and earlier layers are all represented.
-          if (limit && target >= layerEnd) continue;
-          const pair = Math.min(head, target) * vertexLimit + Math.max(head, target);
-          const existing = connections.get(pair);
-          if (existing) {
-            if (existing.source !== head) existing.bidirectional = true;
-          } else {
-            connections.set(pair, {source: head, target, bidirectional: head === target});
-          }
+          draft.edges.add(head * vertexLimit + target);
         }
       }
-      if (limit) {
-        nodes.length = layerEnd;
+      if (excluded) {
+        nextLayerCount = excluded.size;
         break;
       }
-      if (nodes.length === layerEnd) break;
-      layerCounts.push(nodes.length - layerEnd);
+      if (!draft.nodes.length) break;
+      nodes.push(...draft.nodes);
+      for (const [key, id] of draft.ids) ids.set(key, id);
+      for (const edge of draft.edges) connect(Math.floor(edge / vertexLimit), edge % vertexLimit);
+      layerCounts.push(draft.nodes.length);
       layerEnds.push(nodes.length);
       layerStart = layerEnd;
     }
 
-    // Edges to the unfinished next layer may have been found before it overflowed.
-    const edges = Array.from(connections.values()).filter(edge => edge.target < nodes.length);
-    return {nodes, edges, complete: limit === null, limit, depthReached: layerCounts.length - 1,
-      layerCounts, layerEnds, movesExamined};
+    if (signal?.aborted) return null;
+    const complete = nextLayerCount === 0;
+    return {nodes, edges: Array.from(connections.values()), complete, limit: complete ? null : "vertices",
+      depthReached: layerCounts.length - 1, layerCounts, layerEnds, nextLayerCount, movesExamined};
   }
 
-  return {build};
+  return {build, VERTEX_THRESHOLD};
 })();

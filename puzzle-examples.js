@@ -32,4 +32,9 @@
       tabs[target].focus();
     });
   });
+
+  document.querySelectorAll("[data-puzzle-tab]").forEach(link => {
+    const tab = tabs.find(button => button.id === link.dataset.puzzleTab);
+    if (tab) link.addEventListener("click", () => select(tab));
+  });
 })();

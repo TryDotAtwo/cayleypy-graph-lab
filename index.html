@@ -18,13 +18,13 @@
   <link rel="stylesheet" href="style.css?v=community-link-1">
   <link rel="stylesheet" href="lab-modes.css?v=hero-2">
   <link rel="stylesheet" href="project-guide.css?v=theme">
-  <link rel="stylesheet" href="graph-views.css?v=solve-1">
+  <link rel="stylesheet" href="graph-views.css?v=laptop-1">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
-  <link rel="stylesheet" href="knight-graph.css?v=6">
-  <link rel="stylesheet" href="gallery/gallery.css?v=side-controls-1">
-  <link rel="stylesheet" href="gallery/overview.css?v=side-controls-1">
+  <link rel="stylesheet" href="knight-graph.css?v=7">
+  <link rel="stylesheet" href="gallery/gallery.css?v=laptop-1">
+  <link rel="stylesheet" href="gallery/overview.css?v=next-layer-1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -141,7 +141,7 @@
             <div id="dir-panel-overview" role="tabpanel" aria-labelledby="dir-tab-overview" tabindex="0">
               <h3>What is CayleyPy?</h3>
               <p>CayleyPy is an open-source Python library and research community. We study puzzles, paths and patterns in graphs.</p>
-              <a href="#graph-views">Play the Tower of Hanoi</a>
+              <a href="#graph-views" data-puzzle-tab="example-hanoi">Play the Tower of Hanoi</a>
               <a href="#research">Explore the research</a>
             </div>
             <div id="dir-panel-code" role="tabpanel" aria-labelledby="dir-tab-code" tabindex="0" hidden>
@@ -204,12 +204,12 @@
         </div>
         <div class="views-card">
           <div class="example-tabs" role="tablist" aria-label="Puzzle examples">
-            <button id="example-hanoi" type="button" role="tab" aria-selected="true" aria-controls="example-hanoi-panel"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14M3 20h18"/><path class="icon-accent" d="M9 8h6m-9 4h12M4 16h16"/></svg>Tower of Hanoi</button>
+            <button id="example-knight" type="button" role="tab" aria-selected="true" aria-controls="example-knight-panel"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20h13v-4c0-5-2-8-6-10l-4-2v4l-4 5 2 3 5-3-2 7"/><path class="icon-accent" d="M11 10h.1"/></svg>Knight’s moves</button>
+            <button id="example-hanoi" type="button" role="tab" aria-selected="false" aria-controls="example-hanoi-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14M3 20h18"/><path class="icon-accent" d="M9 8h6m-9 4h12M4 16h16"/></svg>Tower of Hanoi</button>
             <button id="example-slide" type="button" role="tab" aria-selected="false" aria-controls="example-slide-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect class="icon-accent" x="3" y="14" width="7" height="7" rx="1.5"/></svg>Sliding tiles</button>
             <button id="example-lights" type="button" role="tab" aria-selected="false" aria-controls="example-lights-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="icon-accent" cx="7" cy="7" r="3.3"/><circle cx="17" cy="7" r="3.3"/><circle cx="7" cy="17" r="3.3"/><circle class="icon-accent" cx="17" cy="17" r="3.3"/></svg>Lights Out</button>
-            <button id="example-knight" type="button" role="tab" aria-selected="false" aria-controls="example-knight-panel" tabindex="-1"><svg class="example-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20h13v-4c0-5-2-8-6-10l-4-2v4l-4 5 2 3 5-3-2 7"/><path class="icon-accent" d="M11 10h.1"/></svg>Knight’s moves</button>
           </div>
-          <div id="example-hanoi-panel" role="tabpanel" aria-labelledby="example-hanoi">
+          <div id="example-hanoi-panel" role="tabpanel" aria-labelledby="example-hanoi" hidden>
             <div class="views-pair">
               <figure class="views-figure views-flat">
                 <figcaption>27 positions</figcaption>
@@ -293,7 +293,7 @@
               </div>
             </div>
           </div>
-          <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" data-knight-graph hidden>
+          <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" data-knight-graph>
             <div class="views-pair knight-pair">
               <figure class="views-figure views-flat">
                 <figcaption>64 squares</figcaption>
@@ -493,7 +493,7 @@
   <script src="hanoi-demo.js?v=solve-1"></script>
   <script src="slide-demo.js?v=solve-1"></script>
   <script src="lights-out.js?v=solve-1"></script>
-  <script src="puzzle-examples.js?v=puzzle-gallery"></script>
+  <script src="puzzle-examples.js?v=knight-first-1"></script>
   <script src="knight-graph.js?v=7"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>
@@ -503,9 +503,9 @@
   <script defer src="gallery/puzzle_3d.js?v=puzzle-graph-1"></script>
   <script defer src="gallery/state-thumbnails.js?v=1"></script>
   <script defer src="gallery/permutation-diagrams.js?v=state-preview-1"></script>
-  <script defer src="gallery/overview-model.js?v=distance-1"></script>
+  <script defer src="gallery/overview-model.js?v=next-layer-1"></script>
   <script defer src="gallery/overview-3d.js?v=1"></script>
-  <script defer src="gallery/overview.js?v=puzzle-graph-1"></script>
+  <script defer src="gallery/overview.js?v=next-layer-1"></script>
   <script defer src="gallery/gallery.js?v=puzzle-graph-1"></script>
 </body>
 </html>

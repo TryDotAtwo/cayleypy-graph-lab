@@ -128,8 +128,9 @@
 @media (max-width: 560px) {
   .knight-pair { grid-template-columns: minmax(0, 1fr); }
   .knight-pair .views-figure { grid-row: auto; grid-template-rows: auto auto auto; }
-  .knight-pair .views-spatial { border-inline: 0; border-top: 1px solid var(--views-rule); }
+  .knight-pair .views-spatial { order: -1; border-inline: 0; }
+  .knight-pair .views-flat { border-top: 1px solid var(--views-rule); }
   #knight-network { height: 200px; }
-  #knight-board { height: 228px; }
+  #knight-board { height: clamp(216px, 57vw, 228px); }
   #knight-board .knight-board { width: min(100%, 216px); }
 }
