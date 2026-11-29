@@ -2,7 +2,7 @@
   "use strict";
   const byId = id => document.getElementById(id);
 
-  const board = byId("board");
+  const board = byId("advisors");
   const boardTitle = byId("board-title");
   const boardDivider = document.querySelector(".board-divider");
   const footer = document.querySelector("body > footer");
@@ -11,11 +11,11 @@
     ["graph-lab", ".pitch", {last: "#experiments"}],
     ["experiments", "#experiments", {tabs: ".mode-tabs [role=tab]"}],
     ["project-directions", "#project-directions > .frame", {heading: "#directions-title"}],
-    ["graph-views", "#graph-views > .frame", {heading: "#views-title", tabs: ".example-tabs [role=tab]"}],
+    ["puzzles-as-graphs", "#puzzles-as-graphs > .frame", {heading: "#views-title", tabs: ".example-tabs [role=tab]"}],
     ["gallery", ".gallery-intro", {heading: "#gallery-title", last: ".gallery-lab"}],
     ["research", "#research > .frame", {heading: "#research-title"}],
     ["community", ".community-panel"],
-    ["board", "#board", {last: "body > footer"}]
+    ["advisors", "#advisors", {last: "body > footer"}]
   ].map(([id, first, {last = first, tabs, heading} = {}]) => ({
     first: document.querySelector(first),
     last: document.querySelector(last),
@@ -23,6 +23,9 @@
     targets: [byId(id), ...(tabs ? document.querySelectorAll(tabs) : [])]
   }));
   const anchors = new Map(sections.flatMap(({targets}) => targets.map(target => [target.id, target])));
+  // Keep previously shared section links working.
+  anchors.set("graph-views", anchors.get("puzzles-as-graphs"));
+  anchors.set("board", board);
   const root = document.documentElement;
   const header = document.querySelector(".topbar");
   // The visible heading starts just below the top of its text box.
@@ -71,6 +74,8 @@
     // Let linked tabs and history traversal settle before measuring the destination.
     requestAnimationFrame(() => {
       if (location.hash !== hash) return;
+      const canonicalHash = "#" + target.id;
+      if (hash !== canonicalHash) history.replaceState(history.state, "", canonicalHash);
       measureAnchors();
       target.scrollIntoView({block: "start"});
     });

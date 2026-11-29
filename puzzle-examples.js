@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const tabs = Array.from(document.querySelectorAll("#graph-views .example-tabs [role=tab]"));
+  const tabs = Array.from(document.querySelectorAll("#puzzles-as-graphs .example-tabs [role=tab]"));
 
   function select(tab) {
     for (const button of tabs) {
