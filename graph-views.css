@@ -4,6 +4,7 @@
   --views-panel: #f4f3ed;
   --views-rule: #cac7c0;
   --views-quiet: #55534e;
+  margin-block-start: clamp(6px, .75vw, 12px);
   padding-block: clamp(40px, 5.8vw, 88px);
   border-top: 1px solid var(--line);
 }
