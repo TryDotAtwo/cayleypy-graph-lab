@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="style.css?v=section-space-2">
   <link rel="stylesheet" href="lab-modes.css?v=hero-2">
   <link rel="stylesheet" href="project-guide.css?v=section-space-2">
-  <link rel="stylesheet" href="graph-views.css?v=section-space-2">
+  <link rel="stylesheet" href="graph-views.css?v=hanoi-disks-1">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
@@ -213,7 +213,11 @@
             <div class="views-pair">
               <figure class="views-figure views-flat">
                 <figcaption>27 positions</figcaption>
-                <p class="views-note">Preview a dot, or select it to set the board.</p>
+                <p class="views-note">Preview a dot, or select it to set the board.
+                  <span class="hanoi-edge-key" role="group" aria-label="Disk moved along each edge">
+                    <span>Large disk</span><span>Medium disk</span><span>Small disk</span>
+                  </span>
+                </p>
                 <canvas id="hanoi-graph" role="img" aria-label="Tower of Hanoi state graph">The 27 positions and 39 legal transitions of the three-disk puzzle.</canvas>
               </figure>
               <figure class="views-figure views-spatial">
@@ -484,14 +488,14 @@
   <script src="app.js?v=gallery"></script>
   <script src="lab-modes.js?v=hero-2"></script>
   <script src="hanoi-model.js"></script>
-  <script src="hanoi-graph.js?v=theme"></script>
+  <script src="hanoi-graph.js?v=disks-1"></script>
   <script src="hanoi-board.js?v=theme"></script>
   <script src="puzzle-walk.js?v=1"></script>
   <script src="puzzle-solve.js?v=1"></script>
   <script src="hanoi-demo.js?v=solve-1"></script>
   <script src="slide-demo.js?v=solve-1"></script>
   <script src="lights-out.js?v=solve-1"></script>
-  <script src="puzzle-examples.js?v=knight-first-1"></script>
+  <script src="puzzle-examples.js?v=tab-links-1"></script>
   <script src="knight-graph.js?v=7"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>

@@ -37,4 +37,12 @@
     const tab = tabs.find(button => button.id === link.dataset.puzzleTab);
     if (tab) link.addEventListener("click", () => select(tab));
   });
+
+  function selectLinkedTab() {
+    const tab = tabs.find(button => "#" + button.id === location.hash);
+    if (tab) select(tab);
+  }
+
+  window.addEventListener("hashchange", selectLinkedTab);
+  selectLinkedTab();
 })();

@@ -6,11 +6,11 @@
   const palettes = {
     light: {
       route: "#c44b2f", neighbor: "#6552b7", rim: "#faf8f5", face: "#bdb1cf40",
-      edge: "#9a91a6", node: "#665e75", hover: "#433a55", label: "#50485a"
+      node: "#665e75", hover: "#433a55", label: "#50485a"
     },
     dark: {
       route: "#ff936e", neighbor: "#b9a4ff", rim: "#282330", face: "#a99ac429",
-      edge: "#8b809a", node: "#c0b4d0", hover: "#f1e9fc", label: "#e0d7eb"
+      node: "#c0b4d0", hover: "#f1e9fc", label: "#e0d7eb"
     }
   };
 
@@ -35,10 +35,10 @@
     const {words, moves} = window.HanoiModel;
     const ctx = canvas.getContext("2d");
     const grid = new Map(words.map(word => [word, gridPoint(word)]));
-    const adjacent = new Map(words.map(word => [word, moves(word).map(move => move.word)]));
+    const adjacent = new Map(words.map(word => [word, new Map(moves(word).map(move => [move.word, move.disk]))]));
     const edges = [];
     for (const [word, others] of adjacent) {
-      for (const other of others) if (word < other) edges.push([word, other]);
+      for (const [other, disk] of others) if (word < other) edges.push([word, other, disk]);
     }
     const points = new Map();
     let word = "AAA", arrival = null, hover = null;
@@ -65,6 +65,8 @@
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = ctx.lineJoin = "round";
       const colors = palettes[document.documentElement.dataset.theme] || palettes.light;
+      const style = getComputedStyle(canvas);
+      const edgeColors = ["large", "medium", "small"].map(size => style.getPropertyValue("--hanoi-edge-" + size).trim());
       // Each small filled triangle contains exactly the three positions
       // available to the smallest disk with the two larger disks held fixed.
       ctx.fillStyle = colors.face;
@@ -76,25 +78,24 @@
         }
         ctx.closePath(); ctx.fill();
       }
-      for (const [a, b] of edges) segment(points.get(a), points.get(b), colors.edge, 1.45);
+      for (const [a, b, disk] of edges) segment(points.get(a), points.get(b), edgeColors[disk], 1.65);
       const p = points.get(word), neighbors = adjacent.get(word);
-      for (const next of neighbors) segment(p, points.get(next), colors.neighbor, next === arrival ? 4.35 : 2.65);
+      for (const [next, disk] of neighbors) segment(p, points.get(next), edgeColors[disk], next === arrival ? 3.7 : 2.65);
       if (arrival) {
         const old = points.get(arrival);
-        segment(old, p, colors.route, 2.35);
         const dx = p.x-old.x, dy = p.y-old.y, length = Math.hypot(dx,dy);
         const ux = dx/length, uy = dy/length, size = Math.min(6.2*pen, length*0.29);
         const x = old.x + dx*0.6, y = old.y + dy*0.6;
-        ctx.fillStyle = colors.route;
+        ctx.fillStyle = edgeColors[neighbors.get(arrival)];
         ctx.beginPath(); ctx.moveTo(x,y);
         ctx.lineTo(x - size*ux - 0.58*size*uy, y - size*uy + 0.58*size*ux);
         ctx.lineTo(x - size*ux + 0.58*size*uy, y - size*uy - 0.58*size*ux);
         ctx.closePath(); ctx.fill();
       }
       for (const [key, point] of points) {
-        if (key !== word && !neighbors.includes(key)) disk(point, 2.95, colors.node);
+        if (key !== word && !neighbors.has(key)) disk(point, 2.95, colors.node);
       }
-      for (const key of neighbors) {
+      for (const key of neighbors.keys()) {
         disk(points.get(key), 4.95, colors.rim);
         disk(points.get(key), 3.85, colors.neighbor);
       }
@@ -162,7 +163,7 @@
       setState(next, {fromWord = null} = {}) {
         if (!grid.has(next)) return;
         word = next;
-        arrival = adjacent.get(next).includes(fromWord) ? fromWord : null;
+        arrival = adjacent.get(next).has(fromWord) ? fromWord : null;
         if (hover) preview(null);
         else paint();
       },

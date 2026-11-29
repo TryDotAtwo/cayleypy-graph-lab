@@ -76,6 +76,22 @@
 }
 #hanoi-board.hn-board { display: grid; grid-template-columns: minmax(0, 1fr); }
 #hanoi-board .hn-playfield { min-width: 0; max-width: min(100%, 615px); }
+#example-hanoi-panel {
+  --hanoi-edge-large: #96661c;
+  --hanoi-edge-medium: #4d63a4;
+  --hanoi-edge-small: #b94c39;
+}
+:root[data-theme="dark"] #example-hanoi-panel {
+  --hanoi-edge-large: #eeb255;
+  --hanoi-edge-medium: #899edf;
+  --hanoi-edge-small: #ed8869;
+}
+.hanoi-edge-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: .85em; }
+.hanoi-edge-key span { display: inline-flex; align-items: center; gap: 5px; }
+.hanoi-edge-key span::before { content: ""; width: 11px; border-top: 2px solid var(--disk-color); }
+.hanoi-edge-key span:nth-child(1) { --disk-color: var(--hanoi-edge-large); }
+.hanoi-edge-key span:nth-child(2) { --disk-color: var(--hanoi-edge-medium); }
+.hanoi-edge-key span:nth-child(3) { --disk-color: var(--hanoi-edge-small); }
 .views-controls, .views-position, .views-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
 .views-controls { justify-content: space-between; gap: 12px; border-top: 1px solid var(--views-rule); padding: 12px clamp(16px, 2.5vw, 40px); }
 .views-position label { font-size: 15px; font-weight: 610; }
