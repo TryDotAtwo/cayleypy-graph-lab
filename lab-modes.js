@@ -111,7 +111,6 @@
   function render() {
     const distance = model.distance(word);
     const path = model.path(word);
-    const neighbors = model.neighbors(word);
     const status = word + " · " + (distance ? distance + (distance === 1 ? " swap away" : " swaps away") : "solved");
     let caption, action, other;
     secondary.disabled = false;
@@ -121,13 +120,11 @@
         action = distance ? "Step toward 1234" : "Replay path";
         other = "New start";
         break;
-      case "puzzle": {
-        const left = neighbors.indexOf(path[1]) + 1;
+      case "puzzle":
         caption = "Pick any dot to set the cube. Tap two neighboring pairs on top to swap them.";
-        action = distance ? "Swap slots " + left + " and " + (left + 1) : "Replay solution";
+        action = distance ? "Step toward solved" : "Replay solution";
         other = "Scramble";
         break;
-      }
       case "growth": {
         const count = model.layers[layer].length;
         caption = "Layer " + layer + " contains " + count + (count === 1 ? " state" : " states") +
@@ -205,11 +202,7 @@
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a");
     if (link?.dataset.direction) window.CayleyDirectory.select(link.dataset.direction);
-    if (link?.dataset.labMode) {
-      const position = link.dataset.labPosition;
-      if (model.words.includes(position)) restart(position);
-      selectMode(link.dataset.labMode);
-    }
+    if (link?.dataset.labMode) selectMode(link.dataset.labMode);
   });
 
   function tabInAddress() {

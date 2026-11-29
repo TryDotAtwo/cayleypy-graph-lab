@@ -43,7 +43,7 @@
     const surfaces = [rings, solid].map(canvas => ({
       canvas, ctx: canvas.getContext("2d"), points: new Map(), width: 0, height: 0, radius: 0
     }));
-    let word = goal, hover = null, yaw = homeYaw, pitch = homePitch;
+    let word = goal, arrivalFrom = null, hover = null, yaw = homeYaw, pitch = homePitch;
     let drag = null, ignoredClick = false;
     const listeners = [];
 
@@ -101,33 +101,52 @@
         }
       }
 
-      function line(from, to, color, thickness) {
+      function line(from, to, color, thickness, showDirection = false) {
         let a = geometry.get(from), b = geometry.get(to);
         const p = points.get(from), q = points.get(to);
+        let pointAt, segments = 1;
+        if (flat) {
+          const inward = a.depth > b.depth;
+          if (inward) [a, b] = [b, a];
+          const angle = a.depth ? a.angle : b.angle;
+          const delta = ((b.angle - angle + turn * 1.5) % turn) - Math.PI;
+          segments += Math.ceil(10 * Math.abs(delta));
+          pointAt = fraction => {
+            const t = inward ? 1 - fraction : fraction;
+            return ringPoint(a.depth + t, angle + delta*t*t*(3-2*t));
+          };
+        } else {
+          pointAt = t => ({x: p.x + (q.x-p.x)*t, y: p.y + (q.y-p.y)*t});
+        }
         ctx.strokeStyle = color;
         ctx.lineWidth = thickness * pen;
         ctx.beginPath();
-        if (flat) {
-          if (a.depth > b.depth) [a, b] = [b, a];
-          const angle = a.depth ? a.angle : b.angle;
-          const delta = ((b.angle - angle + turn * 1.5) % turn) - Math.PI;
-          const segments = 1 + Math.ceil(10 * Math.abs(delta));
-          for (let i = 0; i <= segments; i++) {
-            const t = i / segments;
-            const point = ringPoint(a.depth + t, angle + delta*t*t*(3-2*t));
-            if (i) ctx.lineTo(point.x, point.y); else ctx.moveTo(point.x, point.y);
-          }
-        } else {
-          ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y);
+        for (let i = 0; i <= segments; i++) {
+          const v = pointAt(i / segments);
+          if (i) ctx.lineTo(v.x,v.y); else ctx.moveTo(v.x,v.y);
         }
         ctx.stroke();
+        if (showDirection) {
+          const tip = pointAt(0.61), back = pointAt(0.58);
+          const angle = Math.atan2(tip.y-back.y,tip.x-back.x);
+          const dx = Math.cos(angle), dy = Math.sin(angle);
+          const length = Math.min(6*pen, Math.hypot(q.x-p.x,q.y-p.y)*0.36);
+          const wing = length * 0.58;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(tip.x,tip.y);
+          ctx.lineTo(tip.x-length*dx-wing*dy,tip.y-length*dy+wing*dx);
+          ctx.lineTo(tip.x-length*dx+wing*dy,tip.y-length*dy-wing*dx);
+          ctx.closePath(); ctx.fill();
+        }
       }
       for (const [a,b] of edges) {
         const visible = frontEdges.has(edgeId(a,b));
         line(a, b, flat ? "#aaa3b5" : visible ? "#716983" : "#b8b0c3", visible ? 1.65 : 1.2);
       }
       const adjacent = neighbors(word);
-      for (const key of adjacent) line(word, key, "#8572bf", 2.7);
+      for (const key of adjacent) line(word, key, "#8572bf", key === arrivalFrom ? 4.8 : 2.7);
+      if (arrivalFrom) line(arrivalFrom, word, accent, 2.4, true);
       for (const [key, p] of points) {
         if (key === word || adjacent.includes(key)) continue;
         disk(ctx,p,2.9*pen, flat || frontNodes.has(key) ? "#625b73" : "#938a9e");
@@ -218,9 +237,11 @@
     for (const s of surfaces) observer.observe(s.canvas);
     resize();
     return {
-      setView(selected) {
-        if (word === selected && hover === null) return;
-        word = selected; hover = null; draw();
+      setView(selected, {from = null} = {}) {
+        if (!geometry.has(selected)) return;
+        const source = neighbors(selected).includes(from) ? from : null;
+        if (word === selected && arrivalFrom === source && hover === null) return;
+        word = selected; arrivalFrom = source; hover = null; draw();
       },
       rotate() { yaw += Math.PI/6; setHover(null); paint(surfaces[1]); },
       reset() { yaw = homeYaw; pitch = homePitch; setHover(null); paint(surfaces[1]); },

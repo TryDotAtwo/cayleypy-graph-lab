@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lab-modes.css">
   <link rel="stylesheet" href="project-guide.css">
-  <link rel="stylesheet" href="graph-views.css">
+  <link rel="stylesheet" href="graph-views.css?v=cube-inline">
   <link rel="stylesheet" href="research.css">
 </head>
 <body>
@@ -176,21 +176,30 @@
     <section id="graph-views" class="graph-views" aria-labelledby="views-title">
       <div class="frame">
         <div class="views-intro">
-          <div class="section-heading"><h2 id="views-title">Same graph. Two views<span>.</span></h2></div>
-          <p>Pick a dot in either view. The same position and its three neighbors light up in both.</p>
+          <div class="section-heading"><h2 id="views-title">A cube puzzle as a graph<span>.</span></h2></div>
+          <p>Each dot is a cube position. Each edge swaps two corner–edge pairs on the top layer.</p>
         </div>
         <div class="views-card">
           <div class="views-pair">
             <figure class="views-figure views-flat">
               <figcaption>Distance rings</figcaption>
-              <p class="views-note">Each ring is one swap farther from 1234.</p>
+              <p class="views-note">Pick any dot. Purple dots are one swap away.</p>
               <canvas id="views-rings" role="img" aria-label="Distance rings">24 positions arranged by swap distance from 1234.</canvas>
             </figure>
-            <figure class="views-figure views-spatial">
-              <figcaption>3D permutohedron</figcaption>
-              <p class="views-note">Drag to turn the graph in space.</p>
-              <canvas id="views-solid" role="img" aria-label="3D permutohedron">The same 24 positions form a truncated octahedron.</canvas>
-            </figure>
+            <div class="views-figure views-spatial">
+              <div class="views-tabs" role="tablist" aria-label="Another view of the same states">
+                <button id="view-tab-cube" type="button" role="tab" aria-controls="view-panel-cube" aria-selected="true">Rubik’s cube</button>
+                <button id="view-tab-solid" type="button" role="tab" aria-controls="view-panel-solid" aria-selected="false" tabindex="-1">3D graph</button>
+              </div>
+              <div id="view-panel-cube" class="views-panel" role="tabpanel" aria-labelledby="view-tab-cube">
+                <p class="views-note">Watch the tiles change as you move on the graph.</p>
+                <canvas id="views-cube" role="img" aria-label="Rubik’s cube">The selected position on a 3×3 Rubik’s cube.</canvas>
+              </div>
+              <div id="view-panel-solid" class="views-panel" role="tabpanel" aria-labelledby="view-tab-solid" hidden>
+                <p class="views-note">Drag the permutohedron to turn it in space.</p>
+                <canvas id="views-solid" role="img" aria-label="3D permutohedron">The same 24 positions form a truncated octahedron.</canvas>
+              </div>
+            </div>
             <span class="views-equals" aria-hidden="true">=</span>
           </div>
           <div class="views-controls">
@@ -200,9 +209,9 @@
               <p id="views-status" role="status">4312 · 5 swaps from 1234</p>
             </div>
             <div class="views-actions">
-              <a id="views-cube" href="#tab-puzzle" data-lab-mode="puzzle" data-lab-position="4312">Show on cube</a>
-              <button id="views-rotate" type="button" aria-controls="views-solid" aria-label="Rotate 3D view">Rotate</button>
-              <button id="views-reset" type="button" aria-controls="views-rings views-solid">Reset</button>
+              <button id="views-move" type="button" aria-controls="views-rings views-cube">Step toward solved</button>
+              <button id="views-rotate" type="button" aria-controls="views-solid" aria-label="Rotate 3D view" hidden>Rotate</button>
+              <button id="views-reset" type="button" aria-controls="views-rings views-cube views-solid">Reset</button>
             </div>
           </div>
         </div>
@@ -268,11 +277,11 @@
   <script src="resources.js"></script>
   <script src="lab-model.js"></script>
   <script src="graph-field.js?v=cube-pick"></script>
-  <script src="unified-cube.js"></script>
+  <script src="unified-cube.js?v=stickers"></script>
   <script src="project-guide.js"></script>
   <script src="app.js"></script>
-  <script src="lab-modes.js?v=cube-pick"></script>
-  <script src="graph-views.js"></script>
-  <script src="view-controls.js"></script>
+  <script src="lab-modes.js?v=cube-inline"></script>
+  <script src="graph-views.js?v=cube-inline"></script>
+  <script src="view-controls.js?v=cube-inline"></script>
 </body>
 </html>

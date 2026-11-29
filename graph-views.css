@@ -47,11 +47,45 @@
 }
 
 .views-figure figcaption {
+  align-self: center;
   font-size: clamp(18px, 2vw, 27px);
   font-weight: 660;
   line-height: 1.12;
   letter-spacing: -.045em;
 }
+
+.views-panel {
+  display: grid;
+  grid-column: 1;
+  grid-row: 2 / 4;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+
+.views-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #c7bed7;
+  border-radius: 14px;
+  background: #f7f2fb;
+}
+
+.views-tabs button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 630;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+}
+
+.views-tabs button[aria-selected="true"] { background: var(--ink); color: white; }
+.views-tabs button:hover:not([aria-selected="true"]) { background: #e8e0f2; }
 
 .views-note {
   margin-top: 5px;
@@ -69,6 +103,7 @@
 }
 #views-solid { cursor: grab; touch-action: pan-y; }
 #views-solid:active { cursor: grabbing; }
+#views-cube { width: min(100%, 360px); justify-self: center; }
 
 .views-equals {
   position: absolute;
@@ -103,7 +138,7 @@
 .views-position label { font-size: 15px; font-weight: 610; }
 #views-status { color: #514959; font: 13px/1.4 var(--mono); }
 
-#views-state, .views-actions :is(button, a) {
+#views-state, .views-actions button {
   min-height: 44px;
   border: 1px solid #a19aa7;
   border-radius: 100px;
@@ -119,25 +154,29 @@
 }
 
 .views-actions { gap: 8px; }
-.views-actions :is(button, a) {
+.views-actions button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 7px 15px;
 }
-.views-actions :is(button, a):hover { background: #eeebf8; }
-#views-cube { color: var(--accent); }
+.views-actions button:hover:not(:disabled) { background: #eeebf8; }
+#views-move { background: var(--ink); border-color: var(--ink); color: #fff; }
+#views-move:hover:not(:disabled) { background: #383b39; }
+#views-move:disabled { opacity: .55; }
 
 @media (max-width: 720px) {
   .views-intro { margin-bottom: 17px; }
   .views-card { border-radius: 16px; }
   .views-figure { padding: 13px 9px 5px; }
   .views-figure figcaption { font-size: clamp(15px, 4vw, 22px); }
+  .views-tabs { width: 100%; padding: 2px; gap: 2px; border-radius: 11px; }
+  .views-tabs button { flex: 1; padding-inline: 2px; font-size: 12px; border-radius: 8px; }
   .views-note { min-height: 2.6em; font-size: 12px; }
   .views-figure canvas { height: clamp(146px, 34vw, 242px); }
   .views-equals { width: 24px; height: 24px; font-size: 15px; }
   .views-controls { gap: 10px; }
   .views-position { column-gap: 8px; }
   #views-status { font-size: 11px; }
-  .views-actions :is(button, a) { padding-inline: 10px; font-size: 14px; }
+  .views-actions button { padding-inline: 10px; font-size: 14px; }
 }
