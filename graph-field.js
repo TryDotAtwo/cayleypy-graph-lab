@@ -2,9 +2,24 @@
   "use strict";
 
   const tau = Math.PI * 2;
-  const ink = "#332f4a";
-  const orange = "#bc4226";
-  const violet = "#6453ba";
+  const palettes = {
+    light: {
+      ink: "#332f4a", route: "#bc4226", neighbor: "#6453ba", label: "#faf9f5",
+      guide: "#cfc9dd", selectedGuide: "#9888c9", edge: "#a6a0b1",
+      frontEdge: "#716983", backEdge: "#b8b0c3", possible: "#8475b3",
+      recent: "#cc7759", oldest: "#d99d84", node: "#625d73", backNode: "#938a9e",
+      neighborRim: "#f8f5fb", targetCore: "#f6f3fa", currentCore: "#f7f3fc",
+      faces: {bright: "#ffffff55", mid: "#cfc3e74d", shade: "#b9acd75c"}
+    },
+    dark: {
+      ink: "#f0eaf8", route: "#ff936e", neighbor: "#b9a4ff", label: "#302b3c",
+      guide: "#51495e", selectedGuide: "#9a87c3", edge: "#8b809a",
+      frontEdge: "#b9adc9", backEdge: "#756a85", possible: "#a694cf",
+      recent: "#cc8a72", oldest: "#9a7467", node: "#c0b4d0", backNode: "#9689a7",
+      neighborRim: "#282330", targetCore: "#282330", currentCore: "#282330",
+      faces: {bright: "#b9a7d540", mid: "#9c84bb25", shade: "#73608725"}
+    }
+  };
 
   function mount(canvas, {onPick = () => {}, spatial = false} = {}) {
     const {goal, words, neighbors, distance} = window.CayleyLabModel;
@@ -100,7 +115,7 @@
       ctx.stroke();
     }
 
-    function label(key, side, color) {
+    function label(key, side, color, background) {
       const p = points.get(key);
       const gap = Math.max(9, Math.min(22, radius * 0.15));
       ctx.font = "600 " + (width < 330 ? 10 : 12) + "px ui-monospace, Consolas, monospace";
@@ -119,7 +134,7 @@
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = "#faf9f5";
+      ctx.fillStyle = background;
       ctx.beginPath();
       ctx.roundRect(x, y - h / 2, w, h, 4);
       ctx.fill();
@@ -135,7 +150,8 @@
       ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = ctx.lineJoin = "round";
-      if (solid) points = solid.project(ctx, centerX, height / 2, radius);
+      const colors = palettes[document.documentElement.dataset.theme] || palettes.light;
+      if (solid) points = solid.project(ctx, centerX, height / 2, radius, colors.faces);
       const growth = mode === "growth", walks = mode === "walks", paths = mode === "paths";
       const current = points.get(word), target = points.get(goal);
       const adjacent = neighbors(word);
@@ -143,32 +159,32 @@
       const shell = key => growth && layout.get(key).depth === layer;
 
       if (!solid) {
-        for (let d = 1; d <= 6; d++) ring(d, "#cfc9dd", 0.8 * pen);
-        if (growth && layer > 0) ring(layer, "#9888c9", 1.7 * pen);
+        for (let d = 1; d <= 6; d++) ring(d, colors.guide, 0.8 * pen);
+        if (growth && layer > 0) ring(layer, colors.selectedGuide, 1.7 * pen);
       }
 
-      ctx.strokeStyle = "#a6a0b1";
+      ctx.strokeStyle = colors.edge;
       ctx.lineWidth = 1.22 * pen;
       for (const [a, b] of edges) {
         if (solid) {
           const front = solid.frontEdge(a,b);
-          ctx.strokeStyle = front ? "#716983" : "#b8b0c3";
+          ctx.strokeStyle = front ? colors.frontEdge : colors.backEdge;
           ctx.lineWidth = (front ? 1.7 : 1.15) * pen;
         }
         trace(a, b);
       }
       if (paths) {
-        ctx.strokeStyle = orange;
+        ctx.strokeStyle = colors.route;
         ctx.lineWidth = 2.9 * pen;
         for (let i = 1; i < path.length; i++) trace(path[i - 1], path[i]);
       }
       if (walks) {
-        ctx.strokeStyle = "#8475b3";
+        ctx.strokeStyle = colors.possible;
         ctx.lineWidth = 2.0 * pen;
         for (const next of adjacent) trace(word, next);
         for (let i = 1; i < trail.length; i++) {
           const age = trail.length - 1 - i;
-          ctx.strokeStyle = [orange, "#cc7759", "#d99d84"][age];
+          ctx.strokeStyle = [colors.route, colors.recent, colors.oldest][age];
           ctx.lineWidth = (2.9 - age * 0.43) * pen;
           trace(trail[i - 1], trail[i], age === 0);
         }
@@ -177,23 +193,23 @@
       for (const [key, p] of points) {
         if (key === word || key === goal) continue;
         const highlighted = shell(key) || (walks && adjacent.includes(key));
-        const color = route.has(key) ? orange : highlighted ? violet : solid && !solid.frontNode(key) ? "#938a9e" : "#625d73";
+        const color = route.has(key) ? colors.route : highlighted ? colors.neighbor : solid && !solid.frontNode(key) ? colors.backNode : colors.node;
         const size = key === hover ? 4.7 : highlighted ? 3.8 : 2.8;
-        if (walks && highlighted) dot(p, (size + 1.05) * pen, "#f8f5fb");
-        dot(p, size * pen, key === hover ? ink : color);
+        if (walks && highlighted) dot(p, (size + 1.05) * pen, colors.neighborRim);
+        dot(p, size * pen, key === hover ? colors.ink : color);
       }
 
-      if (word !== goal) label(word, -1, orange);
-      label(goal, 1, word === goal ? orange : ink);
-      const targetColor = word === goal ? orange : ink;
-      if (shell(goal) || (walks && adjacent.includes(goal))) dot(target, 8.1 * pen, violet);
+      if (word !== goal) label(word, -1, colors.route, colors.label);
+      label(goal, 1, word === goal ? colors.route : colors.ink, colors.label);
+      const targetColor = word === goal ? colors.route : colors.ink;
+      if (shell(goal) || (walks && adjacent.includes(goal))) dot(target, 8.1 * pen, colors.neighbor);
       dot(target, 6.5 * pen, targetColor);
-      dot(target, 4.35 * pen, "#f6f3fa");
+      dot(target, 4.35 * pen, colors.targetCore);
       dot(target, 2.35 * pen, targetColor);
       if (word !== goal) {
-        if (shell(word)) dot(current, 7.15 * pen, violet);
-        dot(current, 5.45 * pen, orange);
-        dot(current, 2.1 * pen, "#f7f3fc");
+        if (shell(word)) dot(current, 7.15 * pen, colors.neighbor);
+        dot(current, 5.45 * pen, colors.route);
+        dot(current, 2.1 * pen, colors.currentCore);
       }
     }
 
@@ -270,6 +286,7 @@
     canvas.setAttribute("role", "img");
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    window.addEventListener("cayley-themechange", paint);
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerleave", leave);
     canvas.addEventListener("click", click);
@@ -280,6 +297,7 @@
       destroy() {
         disposed = true;
         observer.disconnect();
+        window.removeEventListener("cayley-themechange", paint);
         solid?.destroy();
         canvas.removeEventListener("pointermove", move);
         canvas.removeEventListener("pointerleave", leave);

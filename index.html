@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f5">
+  <script src="theme.js?v=1"></script>
   <meta name="description" content="Explore a permutation graph in 2D or 3D, then play the Tower of Hanoi and sliding tiles on their full state graphs.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="CayleyPy — Big graphs. Short paths.">
@@ -14,13 +15,13 @@
   <meta name="twitter:card" content="summary_large_image">
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="lab-modes.css?v=two-views">
-  <link rel="stylesheet" href="project-guide.css">
-  <link rel="stylesheet" href="graph-views.css?v=random-walk">
-  <link rel="stylesheet" href="hanoi-board.css?v=preview">
-  <link rel="stylesheet" href="slide-demo.css">
-  <link rel="stylesheet" href="research.css">
+  <link rel="stylesheet" href="style.css?v=theme">
+  <link rel="stylesheet" href="lab-modes.css?v=theme">
+  <link rel="stylesheet" href="project-guide.css?v=theme">
+  <link rel="stylesheet" href="graph-views.css?v=theme">
+  <link rel="stylesheet" href="hanoi-board.css?v=theme">
+  <link rel="stylesheet" href="slide-demo.css?v=theme">
+  <link rel="stylesheet" href="research.css?v=theme">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -36,6 +37,9 @@
     <symbol id="i-rotate" viewBox="0 0 24 24"><path d="m10 4 4-2m-4 2 3.7 2.2M10.7 4.2c4.2-.1 9.3 1 9.3 4.1 0 1.4-1.4 2.7-4 3.4M7 5.1C4.3 5.6 3 6.9 3 8.1c0 1.1 1.2 2.2 3.4 2.9M8.3 15.6l1.2 4.2c.4 1 1.4 1.6 2.6 1.6h3c1.1 0 1.8-.7 2-1.8l.7-5.1c.2-1-.5-1.8-1.5-2l-3.6-.8V8.9a1.5 1.5 0 0 0-3 0V15l-.8-.7c-1.3-1.1-2.6.1-1.7 1.2l1.1 1.4"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.8 15A8.4 8.4 0 0 1 9 4.2 8.6 8.6 0 1 0 19.8 15Z"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
@@ -43,15 +47,25 @@
       <a class="brand" href="#top" aria-label="CayleyPy home"><svg aria-hidden="true"><use href="#i-logo"/></svg>CayleyPy</a>
       <nav class="desktop-nav" aria-label="Main navigation">
         <a href="#project-directions">Project</a>
+        <a href="gallery.html">Gallery</a>
         <a href="#research">Research</a>
         <a href="#community">Community</a>
       </nav>
       <div class="header-actions">
-        <a class="github-link" href="https://github.com/cayleypy/cayleypy"><svg class="icon filled"><use href="#i-github"/></svg><span>GitHub</span></a>
+        <a class="github-link" href="https://github.com/cayleypy/cayleypy" aria-label="GitHub"><svg class="icon filled" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
+        <div class="theme-picker">
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" aria-expanded="false" aria-controls="theme-options"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg></button>
+          <div id="theme-options" class="theme-options" role="group" aria-label="Color theme" hidden>
+            <button type="button" data-theme-choice="system" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg>System</button>
+            <button type="button" data-theme-choice="light" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>Light</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>Dark</button>
+          </div>
+        </div>
         <button class="mobile-toggle menu-toggle" type="button" aria-label="Main menu" aria-expanded="false" aria-controls="project-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
       <nav id="project-menu" aria-label="Mobile navigation" hidden>
         <a href="#project-directions">Project</a>
+        <a href="gallery.html">Gallery</a>
         <a href="#research">Research</a>
         <a href="#community">Community</a>
       </nav>
@@ -181,7 +195,7 @@
     <section id="graph-views" class="graph-views" aria-labelledby="views-title">
       <div class="frame">
         <div class="views-intro">
-          <div class="section-heading"><h2 id="views-title">Puzzles as graphs<span>.</span></h2></div>
+          <div class="section-heading"><h2 id="views-title">Puzzles as graphs<span>.</span></h2><a class="text-link" href="gallery.html">Graph gallery <span aria-hidden="true">→</span></a></div>
           <p>One dot is one position. One edge is one legal move.</p>
         </div>
         <div class="views-card">
@@ -305,17 +319,18 @@
   </dialog>
   <script src="resources.js"></script>
   <script src="lab-model.js"></script>
-  <script src="permutohedron.js"></script>
-  <script src="graph-field.js?v=two-views"></script>
+  <script src="permutohedron.js?v=theme"></script>
+  <script src="graph-field.js?v=theme"></script>
   <script src="project-guide.js"></script>
-  <script src="app.js?v=community-center"></script>
+  <script src="navigation.js?v=1"></script>
+  <script src="app.js?v=gallery"></script>
   <script src="lab-modes.js?v=two-views"></script>
   <script src="hanoi-model.js"></script>
-  <script src="hanoi-graph.js?v=preview"></script>
-  <script src="hanoi-board.js?v=preview"></script>
+  <script src="hanoi-graph.js?v=theme"></script>
+  <script src="hanoi-board.js?v=theme"></script>
   <script src="puzzle-walk.js?v=1"></script>
   <script src="hanoi-demo.js?v=random-walk"></script>
-  <script src="slide-demo.js?v=random-walk"></script>
+  <script src="slide-demo.js?v=theme"></script>
   <script src="puzzle-examples.js?v=random-walk"></script>
 </body>
 </html>

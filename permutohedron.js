@@ -64,7 +64,7 @@
     });
 
     return {
-      project(ctx, cx, cy, radius) {
+      project(ctx, cx, cy, radius, colors) {
         const sy = Math.sin(yaw), cyaw = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
         const scale = radius / Math.sqrt(5);
         function rotate({x,y,z}) {
@@ -80,7 +80,7 @@
           const n = rotate(normal);
           if (n.z <= 0) continue;
           const light = (n.y*0.72 - n.x*0.42 + n.z*0.3)/Math.hypot(n.x,n.y,n.z);
-          ctx.fillStyle = light > 0.55 ? "#ffffff55" : light < 0 ? "#b9acd75c" : "#cfc3e74d";
+          ctx.fillStyle = light > 0.55 ? colors.bright : light < 0 ? colors.shade : colors.mid;
           ctx.beginPath();
           loop.forEach((key, i) => {
             const p = positions.get(key);

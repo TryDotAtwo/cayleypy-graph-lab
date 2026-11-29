@@ -148,6 +148,27 @@
 #research .proof-link span { color: var(--muted); }
 #research .proof-link strong { font-weight: 620; }
 #research .proof-link .icon { align-self: center; }
+[data-theme="dark"] #research .study { border-color: var(--subtle-edge); }
+[data-theme="dark"] #research .study-art { border-color: var(--line); }
+[data-theme="dark"] #research .training-art { background: #243740; color: #e1edf5; }
+[data-theme="dark"] #research .training-row i {
+  background: repeating-linear-gradient(-45deg, #344e5d 0 3px, #9fbac8 3px 4px);
+  border-color: #9fbac8;
+}
+[data-theme="dark"] #research .training-row.trained i { background: #8cbbce; }
+[data-theme="dark"] #research .area-art { background: #30283b; color: #eee4fa; }
+[data-theme="dark"] #research .lattice-plot {
+  background-image: linear-gradient(to right, #716485 1px, transparent 1px),
+                    linear-gradient(to top, #716485 1px, transparent 1px);
+  box-shadow: inset -1px 1px #716485;
+}
+[data-theme="dark"] #research .lattice-area {
+  background: repeating-linear-gradient(-45deg, transparent 0 4px, #8d75aa 4px 5px);
+}
+[data-theme="dark"] #research .lattice-line.first { color: #ff9b82; }
+[data-theme="dark"] #research .lattice-line.second { color: #d3b9ff; }
+[data-theme="dark"] #research .lattice-key span::before { background: #ff9b82; }
+[data-theme="dark"] #research .lattice-key span + span::before { background: #d3b9ff; }
 @media (max-width: 700px) {
   #research .studies { grid-template-columns: 1fr; gap: 18px; }
   #research .area-art { --cell: clamp(25px, 7.5vw, 43px); }

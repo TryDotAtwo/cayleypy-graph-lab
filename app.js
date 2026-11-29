@@ -1,33 +1,6 @@
 (() => {
   "use strict";
   const byId = id => document.getElementById(id);
-  const menu = byId("project-menu");
-  const toggles = Array.from(document.querySelectorAll(".menu-toggle"));
-  const visibleToggle = () => toggles.find(button => button.getClientRects().length);
-  function setMenu(open) {
-    menu.hidden = !open;
-    toggles.forEach(button => button.setAttribute("aria-expanded", String(open)));
-  }
-  toggles.forEach(button => button.addEventListener("click", () => {
-    const open = menu.hidden;
-    setMenu(open);
-    if (open) menu.querySelector("a").focus({ preventScroll: true });
-  }));
-  document.addEventListener("pointerdown", event => {
-    if (!menu.hidden && !event.target.closest("#project-menu,.menu-toggle")) setMenu(false);
-  });
-  document.addEventListener("focusin", event => {
-    if (!menu.hidden && !event.target.closest("#project-menu,.menu-toggle")) setMenu(false);
-  });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !menu.hidden) {
-      setMenu(false);
-      visibleToggle()?.focus();
-    }
-  });
-  menu.addEventListener("click", event => {
-    if (event.target.closest("a")) setMenu(false);
-  });
 
   const community = byId("community");
   const panel = community.querySelector(".community-panel");
@@ -54,7 +27,7 @@
   function showResources(key, trigger) {
     if (!Object.hasOwn(resources, key)) return;
     const group = resources[key];
-    opener = trigger?.closest("#project-menu") ? visibleToggle() : trigger;
+    opener = trigger?.closest("#project-menu") ? document.querySelector(".mobile-toggle") : trigger;
     byId("dialog-title").textContent = group.title;
     const links = group.links.map(([label, href]) => {
       const link = document.createElement("a");

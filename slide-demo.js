@@ -10,6 +10,16 @@
   if (!canvas || !board || !picker || !status || !step || !reset) return;
   const goal = '123_';
   const colors = {'1':'#edbf74','2':'#97aadd','3':'#efa086'};
+  const graphPalettes = {
+    light: {
+      edge: '#a59aaa', possible: '#8271a8', route: '#b95437', selected: '#ab432d',
+      hover: '#5a4a7b', frame: '#64575e', empty: '#e9e1df'
+    },
+    dark: {
+      edge: '#8b809a', possible: '#ad99da', route: '#ff936e', selected: '#ff936e',
+      hover: '#cebcff', frame: '#817589', empty: '#3a323d'
+    }
+  };
   const arrows = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
 
   // One legal edge is one tile sliding horizontally or vertically into the hole.
@@ -98,16 +108,17 @@
     if (!width || !height || !nodes.size) return;
     ctx.clearRect(0,0,width,height);
     ctx.lineCap=ctx.lineJoin='round';
+    const palette=graphPalettes[document.documentElement.dataset.theme] || graphPalettes.light;
     const weight=Math.max(1.25,Math.min(2.3,radius*.024));
-    for (let i=0;i<cycle.length;i++) line(nodes.get(cycle[i]),nodes.get(cycle[(i+1)%cycle.length]),'#a59aaa',weight);
+    for (let i=0;i<cycle.length;i++) line(nodes.get(cycle[i]),nodes.get(cycle[(i+1)%cycle.length]),palette.edge,weight);
     const here=nodes.get(word);
-    for (const m of adjacent.get(word)) line(here,nodes.get(m.word),'#8271a8',weight*1.45);
+    for (const m of adjacent.get(word)) line(here,nodes.get(m.word),palette.possible,weight*1.45);
     if (arrival) {
       const a=nodes.get(arrival);
-      line(a,here,'#b95437',weight*1.75);
+      line(a,here,palette.route,weight*1.75);
       const dx=here.x-a.x, dy=here.y-a.y, len=Math.hypot(dx,dy);
       const px=(a.x+here.x)/2,py=(a.y+here.y)/2, k=Math.min(4.2,len*.14);
-      ctx.fillStyle='#b95437'; ctx.beginPath();
+      ctx.fillStyle=palette.route; ctx.beginPath();
       ctx.moveTo(px+k*dx/len,py+k*dy/len);
       ctx.lineTo(px-k*dx/len-k*.8*dy/len,py-k*dy/len+k*.8*dx/len);
       ctx.lineTo(px-k*dx/len+k*.8*dy/len,py-k*dy/len-k*.8*dx/len);
@@ -116,16 +127,16 @@
     for (const state of cycle) {
       const {x,y}=nodes.get(state), half=card/2, gap=Math.max(.65,card*.05);
       const cell=(card-3*gap)/2;
-      ctx.fillStyle='#64575e';
+      ctx.fillStyle=palette.frame;
       ctx.beginPath(); ctx.roundRect(x-half,y-half,card,card,Math.max(1.6,card*.14)); ctx.fill();
       [...state].forEach((tile,i)=>{
-        ctx.fillStyle=colors[tile] || '#e9e1df';
+        ctx.fillStyle=colors[tile] || palette.empty;
         const sx=x-half+gap+(i%2)*(gap+cell), sy=y-half+gap+(i>>1)*(gap+cell);
         ctx.beginPath();ctx.roundRect(sx,sy,cell,cell,Math.max(.55,cell*.17));ctx.fill();
       });
       if (state===word || state===preview) {
         const strong=state===word;
-        outlineBox(x,y,card+3.2,strong?'#ab432d':'#5a4a7b',strong ? 2 : 1.5);
+        outlineBox(x,y,card+3.2,strong?palette.selected:palette.hover,strong ? 2 : 1.5);
       }
     }
   }
@@ -214,5 +225,6 @@
     commit(initial,true);
   });
   new ResizeObserver(resize).observe(canvas);
+  window.addEventListener('cayley-themechange', drawGraph);
   commit(initial,true);resize();
 })();

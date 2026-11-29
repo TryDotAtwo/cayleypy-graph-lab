@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <script src="theme.js?v=1"></script>
+  <meta name="description" content="Explore 25 CayleyPy graphs and puzzles, apply generators, and look for paths to the center.">
+  <title>Graph gallery — CayleyPy</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=theme">
+  <link rel="stylesheet" href="gallery/gallery.css?v=1">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 42 44">
+      <path d="M21 2.5 39 12.8v18.6L21 41.5 3 31.2V12.8Z" fill="#ff623e" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="m3.5 13 17.5 10 17.7-10M21 23v18M21 3v13.1L8.5 23.4m12.5-7.3 12.7 7.3M3 31.2l18-10 18 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .9A11.1 11.1 0 0 0 8.5 22.5c.55.1.76-.23.76-.53v-2.08c-3.1.67-3.75-1.32-3.75-1.32-.5-1.29-1.24-1.64-1.24-1.64-1.02-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 1.71 2.62 1.22 3.26.93.1-.72.39-1.22.71-1.5-2.47-.28-5.07-1.24-5.07-5.5 0-1.22.44-2.2 1.15-2.98-.12-.28-.5-1.41.11-2.94 0 0 .94-.3 3.06 1.14a10.7 10.7 0 0 1 5.57 0c2.12-1.44 3.05-1.14 3.05-1.14.62 1.53.24 2.66.12 2.94.71.78 1.15 1.76 1.15 2.98 0 4.27-2.6 5.21-5.09 5.49.4.34.76 1.03.76 2.08v3.07c0 .3.2.64.77.53A11.1 11.1 0 0 0 12 .9Z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 3 14 9-14 9Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.8 10a8.4 8.4 0 1 1 1.3 7.3M3.8 4.8v5.7h5.8"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="m10 4 4-2m-4 2 3.7 2.2M10.7 4.2c4.2-.1 9.3 1 9.3 4.1 0 1.4-1.4 2.7-4 3.4M7 5.1C4.3 5.6 3 6.9 3 8.1c0 1.1 1.2 2.2 3.4 2.9M8.3 15.6l1.2 4.2c.4 1 1.4 1.6 2.6 1.6h3c1.1 0 1.8-.7 2-1.8l.7-5.1c.2-1-.5-1.8-1.5-2l-3.6-.8V8.9a1.5 1.5 0 0 0-3 0V15l-.8-.7c-1.3-1.1-2.6.1-1.7 1.2l1.1 1.4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.8 15A8.4 8.4 0 0 1 9 4.2 8.6 8.6 0 1 0 19.8 15Z"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="frame topbar-in">
+      <a class="brand" href="index.html#top" aria-label="CayleyPy home"><svg aria-hidden="true"><use href="#i-logo"/></svg>CayleyPy</a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a href="index.html#project-directions">Project</a>
+        <a href="gallery.html" aria-current="page">Gallery</a>
+        <a href="index.html#research">Research</a>
+        <a href="index.html#community">Community</a>
+      </nav>
+      <div class="header-actions">
+        <a class="github-link" href="https://github.com/cayleypy/cayleypy" aria-label="GitHub"><svg class="icon filled" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
+        <div class="theme-picker">
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" aria-expanded="false" aria-controls="theme-options"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg></button>
+          <div id="theme-options" class="theme-options" role="group" aria-label="Color theme" hidden>
+            <button type="button" data-theme-choice="system" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-screen"/></svg>System</button>
+            <button type="button" data-theme-choice="light" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>Light</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>Dark</button>
+          </div>
+        </div>
+        <button class="mobile-toggle menu-toggle" type="button" aria-label="Main menu" aria-expanded="false" aria-controls="project-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      </div>
+      <nav id="project-menu" aria-label="Mobile navigation" hidden>
+        <a href="index.html#project-directions">Project</a>
+        <a href="gallery.html" aria-current="page">Gallery</a>
+        <a href="index.html#research">Research</a>
+        <a href="index.html#community">Community</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="frame gallery-intro">
+      <h1>Graph gallery<span>.</span></h1>
+      <p>Pick a graph, apply a generator, or find a path to the center.</p>
+    </div>
+    <section class="gallery-workspace frame" aria-label="Interactive graph gallery">
+      <aside class="gallery-catalog" aria-label="Choose a graph">
+        <div class="catalog-heading"><label for="graphPicker">Graph catalog</label><span id="catalogCount">25 graphs</span></div>
+        <ul id="graphList" class="graph-list"></ul>
+        <div class="catalog-nav">
+          <button type="button" id="btnPrev" aria-label="Previous graph">←</button>
+          <select id="graphPicker" aria-label="Choose a graph"><option value="pancake">Pancake graph</option></select>
+          <button type="button" id="btnNext" aria-label="Next graph">→</button>
+        </div>
+      </aside>
+      <div class="gallery-lab">
+        <header class="gallery-current">
+          <h2 id="currentGraphTitle">Pancake graph</h2>
+          <p id="analogyBox">Flip a block of pancakes to put the stack in order.</p>
+        </header>
+        <div id="p5host" role="img" aria-label="Animated graph state"></div>
+        <div class="gallery-playback">
+          <button type="button" id="btnPlay" class="gallery-primary" title="Find and play a path to the goal">Solve</button>
+          <button type="button" id="btnRandomWalk">Random walk</button>
+          <button type="button" id="btnResetState">Reset to goal</button>
+        </div>
+        <div class="gallery-timeline">
+          <label for="stepSlider" id="stepCap">Step 0 / 0</label>
+          <input type="range" id="stepSlider" min="0" max="0" value="0">
+          <span id="edgePill">Start</span>
+        </div>
+        <p id="solverStatus" class="solver-status" hidden role="status" aria-live="polite"></p>
+        <p id="mainError" class="main-error" hidden role="alert"></p>
+        <div class="gallery-generators" id="rail"></div>
+        <details class="gallery-settings" id="toolbar">
+          <summary>Animation &amp; parameters</summary>
+          <div class="gallery-fields">
+            <label id="nRowLabel" hidden>Size <input type="range" id="nSlider" min="2" max="12" step="1" value="5"><output id="nLabel" for="nSlider">n=5</output></label>
+            <label id="kRowLabel" hidden>Cycle size <input type="range" id="kSlider" min="2" max="12" step="1" value="2"><output id="kLabel" for="kSlider">k=2</output></label>
+            <label>Move duration <input type="range" id="speedSlider" min="0" max="120" value="28"><output id="speedLabel" for="speedSlider">396 ms</output></label>
+            <label id="rwRowLabel">Walk length <input type="range" id="rwLen" min="1" max="120" step="1" value="14"><output id="rwLenLabel" for="rwLen">14</output></label>
+          </div>
+          <button type="button" class="gallery-sweep" id="btnGensDemo">Play every generator</button>
+          <p id="bakedParams" hidden></p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="frame footer-in"><a href="index.html" class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>CayleyPy</a><span>Open-source mathematics</span><nav aria-label="Footer"><a href="https://github.com/cayleypy/cayleypy/issues">Contribute</a><a href="https://cayleypy.github.io/cayleypy-docs/">Docs</a><a href="https://github.com/cayleypy/cayleypy">GitHub</a></nav></div></footer>
+  <script src="navigation.js?v=1"></script>
+  <script src="gallery/vendor/p5.min.js"></script>
+  <script src="gallery/vendor/three.min.js"></script>
+  <script src="gallery/catalog.js"></script>
+  <script src="gallery/cayley_prepare.js"></script>
+  <script src="gallery/cayley_runtime.js"></script>
+  <script src="gallery/puzzle_3d.js"></script>
+  <script src="gallery/gallery.js"></script>
+</body>
+</html>

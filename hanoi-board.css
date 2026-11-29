@@ -40,12 +40,12 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #343337;
+  color: var(--lab-chip-text, #343337);
   cursor: pointer;
   touch-action: manipulation;
 }
 .hn-board .hn-peg:disabled { cursor: default; opacity: 1; }
-.hn-board .hn-peg:focus-visible { outline: 2px solid #63539a; outline-offset: -2px; }
+.hn-board .hn-peg:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .hn-board .hn-peg span {
   display: inline-grid;
   place-items: center;
@@ -58,10 +58,10 @@
   color: inherit;
   font: 700 clamp(15px, 5cqi, 22px)/1 var(--display, system-ui, sans-serif);
 }
-.hn-board .hn-peg.is-target span { border-color: #8879ad; }
-.hn-board .hn-peg[aria-pressed="true"] span { color: #fff; background: #55497b; }
+.hn-board .hn-peg.is-target span { border-color: var(--lab-chip-border, #8879ad); }
+.hn-board .hn-peg[aria-pressed="true"] span { color: var(--button-ink); background: var(--lab-chip-active, #55497b); }
 @media (hover: hover) {
-  .hn-board .hn-peg:not(:disabled):not([aria-pressed="true"]):hover span { background: #dfd8ec; }
+  .hn-board .hn-peg:not(:disabled):not([aria-pressed="true"]):hover span { background: var(--lab-hover, #dfd8ec); }
 }
 .hn-board .hn-peg:focus-visible span { text-decoration: underline; text-underline-offset: .15em; }
 .hn-board[data-preview] .hn-peg span {
@@ -75,10 +75,10 @@
   inset: 5px auto auto 50%;
   transform: translateX(-50%);
   padding: 4px 8px;
-  border: 1px solid #c6bdd7;
+  border: 1px solid var(--lab-chip-border, #c6bdd7);
   border-radius: 6px;
-  background: #faf7ff;
-  color: #4e4169;
+  background: var(--lab-chip, #faf7ff);
+  color: var(--lab-chip-text, #4e4169);
   font: 600 11px/1.2 var(--mono);
   white-space: nowrap;
   pointer-events: none;

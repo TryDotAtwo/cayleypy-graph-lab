@@ -3,7 +3,16 @@
 
   const pegs = "ABC";
   const altitude = Math.sqrt(3) / 2;
-  const accent = "#c44b2f", violet = "#6552b7", paper = "#faf8f5";
+  const palettes = {
+    light: {
+      route: "#c44b2f", neighbor: "#6552b7", rim: "#faf8f5", face: "#bdb1cf40",
+      edge: "#9a91a6", node: "#665e75", hover: "#433a55", label: "#50485a"
+    },
+    dark: {
+      route: "#ff936e", neighbor: "#b9a4ff", rim: "#282330", face: "#a99ac429",
+      edge: "#8b809a", node: "#c0b4d0", hover: "#f1e9fc", label: "#e0d7eb"
+    }
+  };
 
   function gridPoint(word) {
     // Integral triangular-lattice coordinates: the three corner pegs are
@@ -55,9 +64,10 @@
       ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = ctx.lineJoin = "round";
+      const colors = palettes[document.documentElement.dataset.theme] || palettes.light;
       // Each small filled triangle contains exactly the three positions
       // available to the smallest disk with the two larger disks held fixed.
-      ctx.fillStyle = "#bdb1cf40";
+      ctx.fillStyle = colors.face;
       for (const large of pegs) for (const middle of pegs) {
         ctx.beginPath();
         for (const small of pegs) {
@@ -66,35 +76,35 @@
         }
         ctx.closePath(); ctx.fill();
       }
-      for (const [a, b] of edges) segment(points.get(a), points.get(b), "#9a91a6", 1.45);
+      for (const [a, b] of edges) segment(points.get(a), points.get(b), colors.edge, 1.45);
       const p = points.get(word), neighbors = adjacent.get(word);
-      for (const next of neighbors) segment(p, points.get(next), violet, next === arrival ? 4.35 : 2.65);
+      for (const next of neighbors) segment(p, points.get(next), colors.neighbor, next === arrival ? 4.35 : 2.65);
       if (arrival) {
         const old = points.get(arrival);
-        segment(old, p, accent, 2.35);
+        segment(old, p, colors.route, 2.35);
         const dx = p.x-old.x, dy = p.y-old.y, length = Math.hypot(dx,dy);
         const ux = dx/length, uy = dy/length, size = Math.min(6.2*pen, length*0.29);
         const x = old.x + dx*0.6, y = old.y + dy*0.6;
-        ctx.fillStyle = accent;
+        ctx.fillStyle = colors.route;
         ctx.beginPath(); ctx.moveTo(x,y);
         ctx.lineTo(x - size*ux - 0.58*size*uy, y - size*uy + 0.58*size*ux);
         ctx.lineTo(x - size*ux + 0.58*size*uy, y - size*uy - 0.58*size*ux);
         ctx.closePath(); ctx.fill();
       }
       for (const [key, point] of points) {
-        if (key !== word && !neighbors.includes(key)) disk(point, 2.95, "#665e75");
+        if (key !== word && !neighbors.includes(key)) disk(point, 2.95, colors.node);
       }
       for (const key of neighbors) {
-        disk(points.get(key), 4.95, paper);
-        disk(points.get(key), 3.85, violet);
+        disk(points.get(key), 4.95, colors.rim);
+        disk(points.get(key), 3.85, colors.neighbor);
       }
-      disk(p, 6.9, paper); disk(p, 5.65, accent); disk(p, 1.9, paper);
+      disk(p, 6.9, colors.rim); disk(p, 5.65, colors.route); disk(p, 1.9, colors.rim);
       if (hover && hover !== word) {
         const at = points.get(hover);
-        ctx.strokeStyle = "#433a55"; ctx.lineWidth = 1.35*pen;
+        ctx.strokeStyle = colors.hover; ctx.lineWidth = 1.35*pen;
         ctx.beginPath(); ctx.arc(at.x, at.y, 6.1*pen, 0, Math.PI*2); ctx.stroke();
       }
-      ctx.fillStyle = "#50485a";
+      ctx.fillStyle = colors.label;
       ctx.font = "600 " + labelSize + "px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (const peg of pegs) {
@@ -146,6 +156,7 @@
     canvas.addEventListener("click", pick);
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    window.addEventListener("cayley-themechange", paint);
     resize();
     return {
       setState(next, {fromWord = null} = {}) {
@@ -157,6 +168,7 @@
       },
       destroy() {
         observer.disconnect();
+        window.removeEventListener("cayley-themechange", paint);
         canvas.removeEventListener("pointermove", move);
         canvas.removeEventListener("pointerleave", leave);
         canvas.removeEventListener("click", pick);
