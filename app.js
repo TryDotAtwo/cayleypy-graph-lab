@@ -1,35 +1,6 @@
 (() => {
   "use strict";
   const byId = id => document.getElementById(id);
-  const models = {
-    permutohedron: { name: "Permutohedron", group: "S₄", move: "Swap neighbors", rule: "Swap two neighboring entries in a permutation of four numbers." },
-    cube: { name: "Cube", group: "C₂³", move: "Flip a bit", rule: "Flip one of the three bits." },
-    torus: { name: "Torus", group: "C₆²", move: "Move one square", rule: "Move one square on a six-by-six grid that wraps around in both directions." }
-  };
-  const sheet = document.querySelector(".sheet");
-  const switches = Array.from(document.querySelectorAll("[data-model]"));
-  let previousState = null;
-  const graph = window.CayleyGraph.mount(byId("graph"), {
-    onChange({ key, vertices, edges, moves, state }) {
-      const model = models[key];
-      sheet.dataset.graph = key;
-      byId("graph-name").textContent = model.name;
-      byId("group").textContent = model.group;
-      byId("stats").textContent = vertices + " vertices · " + edges + " edges";
-      byId("walk-label").textContent = model.move;
-      byId("state").textContent = moves && previousState ? previousState + " → " + state : "State " + state;
-      previousState = state;
-      byId("graph-help").textContent = model.rule + " Drag or use the arrow keys to rotate. Press Space or Enter to take a step. Home restores the starting view.";
-      byId("announcement").textContent = moves ? "Move " + moves + ", state " + state + "." : model.name + ". Starting state " + state + ".";
-      switches.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.model === key)));
-    }
-  });
-  switches.forEach(button => button.addEventListener("click", () => {
-    if (button.getAttribute("aria-pressed") === "false") graph.setGraph(button.dataset.model);
-  }));
-  byId("walk").addEventListener("click", () => graph.step());
-  byId("reset").addEventListener("click", () => graph.reset());
-
   const menu = byId("project-menu");
   const toggles = Array.from(document.querySelectorAll(".menu-toggle"));
   const visibleToggle = () => toggles.find(button => button.getClientRects().length);

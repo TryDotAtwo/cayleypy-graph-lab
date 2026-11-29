@@ -7,7 +7,7 @@
   <meta name="description" content="Find a path back to the identity, solve a cube and count graph layers. Explore the papers, code and community behind CayleyPy.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="CayleyPy — Big graphs. Short paths.">
-  <meta property="og:description" content="Find a path back to the identity, solve a cube and count graph layers. Four hands-on experiments from the CayleyPy research project.">
+  <meta property="og:description" content="Explore 24 cube positions on one graph. Walk from state to state, find a shortest solution and see how the distance layers grow.">
   <meta property="og:image" content="https://trydotatwo.github.io/cayleypy-graph-lab/assets/cayleypy-preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -39,18 +39,18 @@
     <div class="frame topbar-in">
       <a class="brand" href="#top" aria-label="CayleyPy home"><svg aria-hidden="true"><use href="#i-logo"/></svg>CayleyPy</a>
       <nav class="desktop-nav" aria-label="Main navigation">
-        <a href="#experiments">Experiments</a>
+        <a href="#project-directions">Project</a>
         <a href="#research">Research</a>
-        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="project-menu">Project<svg class="icon"><use href="#i-chevron"/></svg></button>
+        <a href="#community">Community</a>
       </nav>
       <div class="header-actions">
         <a class="github-link" href="https://github.com/cayleypy/cayleypy"><svg class="icon filled"><use href="#i-github"/></svg><span>GitHub</span></a>
-        <button class="mobile-toggle menu-toggle" type="button" aria-label="Project menu" aria-expanded="false" aria-controls="project-menu"><svg class="icon"><use href="#i-menu"/></svg></button>
+        <button class="mobile-toggle menu-toggle" type="button" aria-label="Main menu" aria-expanded="false" aria-controls="project-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
-      <nav id="project-menu" aria-label="Project directory" hidden>
-        <div><h2>Explore</h2><a href="#project-directions">Project map</a><a href="#experiments">Interactive experiments</a><a href="#research">Featured research</a><a href="#papers" data-dialog="papers">All papers</a><a href="#kaggle" data-dialog="kaggle">Kaggle benchmarks</a></div>
-        <div><h2>Build</h2><a href="https://cayleypy.github.io/cayleypy-docs/">Python documentation</a><a href="https://github.com/cayleypy/cayleypy">GitHub repository</a><a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS graph atlas</a><a href="https://huggingface.co/datasets/TryDotAtwo/multigpu-beam-rtx3060-scaling-20261004">Beam search benchmarks</a></div>
-        <div><h2>Community</h2><a href="#community">Get involved</a><a href="https://dlgt.io/rooms/cayley/">Cayley research room</a><a href="#board">Scientific advisory board</a><a href="https://cayleypy.github.io/cayleypy-seminars/">Research seminar</a><a href="#talks" data-dialog="talks">Talks &amp; recordings</a></div>
+      <nav id="project-menu" aria-label="Mobile navigation" hidden>
+        <a href="#project-directions">Project</a>
+        <a href="#research">Research</a>
+        <a href="#community">Community</a>
       </nav>
     </div>
   </header>
@@ -59,148 +59,114 @@
     <section id="graph-lab" class="hero frame" aria-labelledby="hero-title">
       <div class="pitch">
         <h1 id="hero-title">Big graphs.<br><em>Short paths.</em></h1>
-        <p>CayleyPy uses AI to solve puzzles and exact computation to study graph growth. Patterns in the data lead to conjectures and proofs.</p>
+        <p>We use AI to solve puzzles and computation to uncover patterns in graphs.</p>
         <div class="hero-actions">
           <a class="action primary" href="#project-directions">Explore the project</a>
-          <a class="text-link" href="https://cayleypy.github.io/cayleypy-docs/">Read the docs<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
         </div>
       </div>
-      <div class="lab experiments" id="experiments" aria-label="CayleyPy interactive experiments">
-        <div class="experiment-choices" role="group" aria-label="Choose an experiment">
-          <button type="button" data-experiment="paths" aria-controls="lab-paths" aria-pressed="true">Shortest paths</button>
-          <button type="button" data-experiment="puzzle" aria-controls="lab-puzzle" aria-pressed="false">Cube puzzles</button>
-          <button type="button" data-experiment="growth" aria-controls="lab-growth" aria-pressed="false">Graph growth</button>
-          <button type="button" data-experiment="walks" aria-controls="lab-walks" aria-pressed="false">Graph walks</button>
+      <section class="lab cube-lab" id="experiments" aria-labelledby="cube-lab-title">
+        <div class="lab-heading">
+          <h2 id="cube-lab-title" aria-live="polite">5 swaps from solved</h2>
+          <p>Each dot is a cube position. Follow the orange path home.</p>
         </div>
-        <div id="lab-paths" data-experiment-panel="paths">
-          <div class="demo-stage inward">
-            <div class="experiment-heading"><h2>Find the way to 1234</h2><span id="path-state" class="figure-stat" aria-live="polite"></span></div>
-            <canvas class="experiment-canvas" id="path-graph" tabindex="0" aria-describedby="path-caption">Concentric rings of permutations around the sorted state 1234.</canvas>
-            <p class="figure-caption" id="path-caption">Each ring is one swap farther from the sorted order.</p>
-            <div class="experiment-controls"><button id="path-step" class="action primary" type="button">Step toward 1234</button><button id="path-shuffle" class="secondary" type="button"><svg aria-hidden="true" class="icon"><use href="#i-reset"/></svg>New start</button></div>
-          </div>
-          <div class="context-links"><a href="https://arxiv.org/abs/2502.18663">Pathfinding paper<svg class="icon"><use href="#i-external"/></svg></a><a href="#project-directions" data-direction="code">Code &amp; tutorials</a></div>
+        <div class="scene">
+          <figure class="map-figure">
+            <canvas id="shared-graph" role="img" aria-label="Graph of 24 cube positions"></canvas>
+            <figcaption><select id="layer-picker" aria-label="Highlight states at a distance from solved"></select></figcaption>
+          </figure>
+          <figure class="cube-figure">
+            <canvas id="shared-cube" role="img" aria-label="Current cube position"></canvas>
+            <figcaption id="cube-word">4312</figcaption>
+          </figure>
         </div>
-        <div id="lab-puzzle" data-experiment-panel="puzzle" hidden>
-          <div class="demo-stage puzzle">
-            <div class="experiment-heading"><h2>Solve a scrambled cube</h2><span id="puzzle-state" class="figure-stat" aria-live="polite"></span></div>
-            <canvas class="experiment-canvas" id="puzzle-cube" tabindex="0" aria-describedby="puzzle-caption" aria-label="Three-by-three Rubik’s cube. Press Space or Enter for the next turn.">A scrambled three-by-three cube.</canvas>
-            <p id="puzzle-caption" class="figure-caption">Retrace the scramble, one face turn at a time.</p>
-            <div class="experiment-controls"><button id="puzzle-step" class="action primary" type="button">Turn a face</button><button id="puzzle-shuffle" class="secondary" type="button"><svg aria-hidden="true" class="icon"><use href="#i-reset"/></svg>Scramble</button></div>
-          </div>
-          <div class="context-links"><a href="https://arxiv.org/abs/2502.13266">How the AI solver works<svg class="icon"><use href="#i-external"/></svg></a><a href="#project-directions" data-direction="kaggle">Kaggle benchmarks</a></div>
+        <div class="solve-row">
+          <button id="solve-step" class="action primary" type="button">Step closer</button>
+          <button id="scramble" class="shuffle" type="button">Scramble</button>
+          <button id="help-toggle" class="help-toggle" type="button" aria-expanded="false" aria-controls="lab-help">How it works</button>
         </div>
-        <div id="lab-growth" data-experiment-panel="growth" hidden>
-          <div class="demo-stage growth">
-            <div class="experiment-heading"><h2>Count the next layer</h2><span id="growth-state" class="figure-stat" aria-live="polite"></span></div>
-            <canvas class="experiment-canvas" id="growth-chart" tabindex="0" aria-label="Number of permutations at each distance from 1234. Press Enter or Space to reveal a layer." aria-describedby="growth-caption"></canvas>
-            <p id="growth-caption" class="figure-caption">Count the permutations first reached at each distance from 1234.</p>
-            <div class="experiment-controls"><button id="growth-step" class="action primary" type="button">Reveal next layer</button></div>
+        <div id="lab-help" hidden>
+          <p>Each number marks a corner paired with an edge on the top layer. Tap a neighboring dot, or select two neighboring pairs on the cube, to swap them. The center is the solved order <strong>1234</strong>.</p>
+          <p>The orange path uses the fewest pair swaps. Choose a ring to see all positions at the same distance from solved.</p>
+          <div class="manual-walk" role="group" aria-label="Swap neighboring slots on the cube">
+            <span>Swap slots</span>
+            <button type="button" data-swap="0" aria-label="Swap slots 1 and 2">1↔2</button>
+            <button type="button" data-swap="1" aria-label="Swap slots 2 and 3">2↔3</button>
+            <button type="button" data-swap="2" aria-label="Swap slots 3 and 4">3↔4</button>
           </div>
-          <div class="context-links"><a href="https://arxiv.org/abs/2509.19162">Graph growth paper<svg class="icon"><use href="#i-external"/></svg></a><a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">Explore the BFS atlas<svg class="icon"><use href="#i-external"/></svg></a><a href="#project-directions" data-direction="papers">Project papers</a></div>
+          <p class="move-note">One swap is a full J-permutation on a 3×3 cube. For slots 1–2, the face turns are <code>R U R′ F′ R U R′ U′ R′ F R2 U′ R′ U′</code>.</p>
+          <nav class="lab-resources" aria-label="Related CayleyPy resources">
+            <a href="https://arxiv.org/abs/2502.13266">Cube solver</a>
+            <a href="https://arxiv.org/abs/2502.18663">Pathfinding paper</a>
+            <a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS atlas</a>
+            <a href="#project-directions" data-direction="kaggle">Benchmarks</a>
+          </nav>
         </div>
-        <div id="lab-walks" data-experiment-panel="walks" hidden>
-        <div class="sheet" data-graph="permutohedron">
-          <div class="viewer-head"><div class="viewer-heading"><span id="group" aria-hidden="true">S₄</span><div><h2 id="graph-name">Permutohedron</h2><div id="stats">24 vertices · 36 edges</div></div></div>
-            <button id="reset" type="button" title="Reset walk and rotation" aria-label="Reset walk and rotation"><svg class="icon"><use href="#i-reset"/></svg></button>
-          </div>
-          <div class="graph-stage">
-            <canvas id="graph" tabindex="0" role="application" aria-label="Interactive 3D Cayley graph" aria-describedby="graph-help" aria-keyshortcuts="Space Enter ArrowUp ArrowDown ArrowLeft ArrowRight Home">Each vertex is a state and each edge represents one allowed move.</canvas>
-            <span class="drag" aria-hidden="true"><svg class="icon"><use href="#i-rotate"/></svg>Drag to rotate</span>
-          </div>
-          <div class="readout">
-            <button type="button" class="action primary" id="walk" aria-controls="graph state"><svg class="icon filled" aria-hidden="true"><use href="#i-play"/></svg><span id="walk-label">Swap neighbors</span></button>
-            <span class="state"><span class="current-dot" aria-hidden="true"></span><span id="state">State 1234</span></span>
-          </div>
+      </section>
+    </section>
+    <section id="project-directions" class="project-directions" aria-labelledby="directions-title">
+      <div class="frame directory-layout">
+        <div class="directory-picker">
+          <h2 id="directions-title">Project guide<span>.</span></h2>
+          <label class="sr" for="project-topic">Project topic</label>
+          <select id="project-topic" aria-controls="project-topic-details">
+            <option value="code" selected>Code &amp; docs</option>
+            <option value="overview">Project overview</option>
+            <option value="papers">Papers</option>
+            <option value="kaggle">Benchmarks &amp; data</option>
+            <option value="room">Research room</option>
+            <option value="seminar">Seminar</option>
+            <option value="talks">Talks &amp; recordings</option>
+            <option value="board">Advisory board</option>
+            <option value="join">Get involved</option>
+          </select>
         </div>
-        <div class="switches" role="group" aria-label="Choose graph">
-          <button type="button" data-model="permutohedron" aria-pressed="true">Permutohedron</button>
-          <button type="button" data-model="cube" aria-pressed="false">Cube</button>
-          <button type="button" data-model="torus" aria-pressed="false">Torus</button>
-        </div>
-        <p id="graph-help" class="sr">Swap two neighboring entries in a permutation of four numbers. Drag or use the arrow keys to rotate. Press Space or Enter to take a step. Home restores the starting view.</p>
-        <span id="announcement" class="sr" role="status" aria-live="polite"></span>
-        <div class="context-links"><a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS graph atlas<svg class="icon"><use href="#i-external"/></svg></a><a href="#project-directions" data-direction="room">Explore an open problem</a></div>
+        <div id="project-topic-details" aria-live="polite">
+          <div data-topic="code">
+            <p>Define your own moves and search the resulting graph in Python.</p>
+            <a href="https://cayleypy.github.io/cayleypy-docs/">Documentation</a>
+            <a href="https://github.com/cayleypy/cayleypy">Source code</a>
+          </div>
+          <div data-topic="overview" hidden>
+            <p>Start with a puzzle, then see how the same ideas apply to larger graphs.</p>
+            <a href="#experiments">Try the cube</a>
+            <a href="#research">Explore the research</a>
+          </div>
+          <div data-topic="papers" hidden>
+            <p>Read the methods and results behind the experiments.</p>
+            <a href="#papers" data-dialog="papers">Browse papers</a>
+          </div>
+          <div data-topic="kaggle" hidden>
+            <p>Benchmark a solver or download the project’s graph-search data.</p>
+            <a href="#kaggle" data-dialog="kaggle">Kaggle challenges</a>
+            <a href="https://huggingface.co/datasets/TryDotAtwo/graph-bfs-atlas">BFS atlas</a>
+            <a href="https://huggingface.co/datasets/TryDotAtwo/multigpu-beam-rtx3060-scaling-20261004">Beam search benchmarks</a>
+          </div>
+          <div data-topic="room" hidden>
+            <p>Work on open problems with mathematicians and AI agents.</p>
+            <a href="https://dlgt.io/rooms/cayley/">Enter the Cayley room</a>
+          </div>
+          <div data-topic="seminar" hidden>
+            <p>Yan Soibelman and the CayleyPy team host the Quantum Mathematics and Artificial Intelligence seminar.</p>
+            <a href="https://cayleypy.github.io/cayleypy-seminars/">Seminar program</a>
+            <a href="https://www.youtube.com/@MCPseminar">Recordings</a>
+          </div>
+          <div data-topic="talks" hidden>
+            <p>Watch the IHES lecture on graph embeddings or read a solver author’s account.</p>
+            <a href="https://youtu.be/RkmBwlSyhfA">IHES lecture</a>
+            <a href="#talks" data-dialog="talks">All talks &amp; write-ups</a>
+          </div>
+          <div data-topic="board" hidden>
+            <p>Six mathematicians and physicists advise the project, including Fields Medalists Maxim Kontsevich and Stanislav Smirnov.</p>
+            <a href="https://cayleypy.github.io/scientific-advisory-board/">Meet the advisors</a>
+          </div>
+          <div data-topic="join" hidden>
+            <p>Bring a mathematical question to the room or pick up a library issue.</p>
+            <a href="https://dlgt.io/rooms/cayley/">Join the room</a>
+            <a href="https://github.com/cayleypy/cayleypy/issues">GitHub issues</a>
+          </div>
         </div>
       </div>
     </section>
-<section id="project-directions" class="project-directions" aria-labelledby="directions-title">
-  <div class="frame">
-    <div class="section-heading"><h2 id="directions-title">Explore the project<span>.</span></h2></div>
-    <div class="directions-layout">
-      <div class="directions-map">
-        <div class="directions-nodes" role="tablist" aria-label="Project directions">
-          <svg class="directions-spokes" viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M100 40 500 200M300 40V200M500 40 100 200M100 120H500" vector-effect="non-scaling-stroke"/>
-          </svg>
-          <button id="dir-tab-code" data-direction="code" type="button" role="tab" aria-controls="dir-panel-code" aria-selected="false" tabindex="-1">Code &amp; docs</button>
-          <button id="dir-tab-papers" data-direction="papers" type="button" role="tab" aria-controls="dir-panel-papers" aria-selected="false" tabindex="-1">Papers</button>
-          <button id="dir-tab-kaggle" data-direction="kaggle" type="button" role="tab" aria-controls="dir-panel-kaggle" aria-selected="false" tabindex="-1">Kaggle</button>
-          <button id="dir-tab-room" data-direction="room" type="button" role="tab" aria-controls="dir-panel-room" aria-selected="false" tabindex="-1">Research room</button>
-          <button id="dir-tab-overview" data-direction="overview" type="button" role="tab" aria-controls="dir-panel-overview" aria-selected="true">Overview</button>
-          <button id="dir-tab-seminar" data-direction="seminar" type="button" role="tab" aria-controls="dir-panel-seminar" aria-selected="false" tabindex="-1">Seminar</button>
-          <button id="dir-tab-join" data-direction="join" type="button" role="tab" aria-controls="dir-panel-join" aria-selected="false" tabindex="-1">Get involved</button>
-          <button id="dir-tab-board" data-direction="board" type="button" role="tab" aria-controls="dir-panel-board" aria-selected="false" tabindex="-1">Advisory board</button>
-          <button id="dir-tab-talks" data-direction="talks" type="button" role="tab" aria-controls="dir-panel-talks" aria-selected="false" tabindex="-1">Talks</button>
-        </div>
-      </div>
-      <div class="directions-details">
-        <div id="dir-panel-overview" role="tabpanel" aria-labelledby="dir-tab-overview" tabindex="0">
-          <h3>What is CayleyPy?</h3>
-          <p>CayleyPy is an open-source Python library and a research community. We solve permutation puzzles, compute how many states lie at each distance and look for patterns that lead to proofs.</p>
-          <a href="#graph-lab" data-lab-mode="paths">Find a shortest path</a>
-          <a href="#graph-lab" data-lab-mode="growth">Count distance layers</a>
-        </div>
-        <div id="dir-panel-code" role="tabpanel" aria-labelledby="dir-tab-code" tabindex="0" hidden>
-          <h3>Code &amp; documentation</h3>
-          <p>Define a group and its generators in Python. Use the CayleyPy library to explore the resulting graph and run pathfinding experiments.</p>
-          <a href="https://cayleypy.github.io/cayleypy-docs/">Read the Python docs</a>
-          <a href="https://github.com/cayleypy/cayleypy">Browse the source</a>
-        </div>
-        <div id="dir-panel-board" role="tabpanel" aria-labelledby="dir-tab-board" tabindex="0" hidden>
-          <h3>Scientific advisory board</h3>
-          <p>Six mathematicians and theoretical physicists advise the project. They include Fields Medalists Maxim Kontsevich and Stanislav Smirnov.</p>
-          <a href="https://cayleypy.github.io/scientific-advisory-board/">Meet the advisors</a>
-        </div>
-        <div id="dir-panel-seminar" role="tabpanel" aria-labelledby="dir-tab-seminar" tabindex="0" hidden>
-          <h3>Research seminar</h3>
-          <p>Quantum Mathematics and Artificial Intelligence is the joint seminar led by Yan Soibelman and the CayleyPy team. Find a session on the seminar page or watch a recorded talk on YouTube.</p>
-          <a href="https://cayleypy.github.io/cayleypy-seminars/">Visit the seminar</a>
-          <a href="https://www.youtube.com/@MCPseminar">Watch recordings</a>
-        </div>
-        <div id="dir-panel-room" role="tabpanel" aria-labelledby="dir-tab-room" tabindex="0" hidden>
-          <h3>Polymath research room</h3>
-          <p>The room started with Rapaport’s 1959 graph. Mathematicians and AI agents share examples, test conjectures and develop proofs together.</p>
-          <a href="https://dlgt.io/rooms/cayley/">Enter the research room</a>
-        </div>
-        <div id="dir-panel-papers" role="tabpanel" aria-labelledby="dir-tab-papers" tabindex="0" hidden>
-          <h3>Research papers</h3>
-          <p>Read how the team learns distances on large cubes, counts reachable states and proves bounds on graph diameters.</p>
-          <a href="#papers" data-dialog="papers">Browse all papers</a>
-          <a href="#graph-lab" data-lab-mode="paths">Explore graph distance</a>
-        </div>
-        <div id="dir-panel-talks" role="tabpanel" aria-labelledby="dir-tab-talks" tabindex="0" hidden>
-          <h3>Talks &amp; presentations</h3>
-          <p>Watch researchers explain graph embeddings and pathfinding, or read a solver author's account of the CayleyPy puzzle competitions.</p>
-          <a href="#talks" data-dialog="talks">Browse talks &amp; write-ups</a>
-          <a href="https://youtu.be/RkmBwlSyhfA">Watch the pathfinding talk</a>
-        </div>
-        <div id="dir-panel-kaggle" role="tabpanel" aria-labelledby="dir-tab-kaggle" tabindex="0" hidden>
-          <h3>Kaggle benchmarks</h3>
-          <p>Test a solver on larger cubes, pancake sorting and other permutation puzzles. Try a small puzzle here before exploring the full benchmarks.</p>
-          <a href="#kaggle" data-dialog="kaggle">Browse benchmarks</a>
-          <a href="#graph-lab" data-lab-mode="puzzle">Try the puzzle demo</a>
-        </div>
-        <div id="dir-panel-join" role="tabpanel" aria-labelledby="dir-tab-join" tabindex="0" hidden>
-          <h3>Get involved</h3>
-          <p>Pick up an issue in the Python library or bring a mathematical question to the research room. Both are public entry points to the project.</p>
-          <a href="https://github.com/cayleypy/cayleypy/issues">Explore GitHub issues</a>
-          <a href="https://dlgt.io/rooms/cayley/">Join the room</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
     <section id="research" class="work-section" aria-labelledby="research-title">
       <div class="frame">
@@ -259,10 +225,9 @@
     <div id="dialog-body"></div>
   </dialog>
   <script src="resources.js"></script>
-  <script src="graph.js"></script>
-  <script src="center-lab.js"></script>
-  <script src="puzzle-lab.js"></script>
-  <script src="growth-lab.js"></script>
+  <script src="lab-model.js"></script>
+  <script src="unified-graph.js"></script>
+  <script src="unified-cube.js"></script>
   <script src="directory.js"></script>
   <script src="app.js"></script>
   <script src="experiments.js"></script>
