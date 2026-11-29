@@ -27,15 +27,32 @@
     }
   });
   const walk = window.PuzzleWalk.mount(document.getElementById("hanoi-walk"), () => {
+    solve.stop();
     if (hovered && hovered !== word) return;
     const moves = model.moves(word);
     const move = moves[Math.floor(Math.random() * moves.length)];
     show(move.word, word, move);
   });
+  const solve = window.PuzzleSolve.mount(document.getElementById("hanoi-goal"), {
+    beforeStart: walk.stop,
+    advance() {
+      setPosition(model.step(word));
+      return word !== model.goal;
+    }
+  });
+
+  function stopPlayback() {
+    walk.stop();
+    solve.stop();
+  }
 
   function pick(next) {
-    walk.stop();
-    if (next === word) return;
+    stopPlayback();
+    setPosition(next);
+  }
+
+  function setPosition(next) {
+    if (!next || next === word) return;
     const move = model.moves(word).find(candidate => candidate.word === next);
     const fromWord = move ? word : undefined;
     show(next, fromWord, move);
@@ -57,15 +74,11 @@
     board.setState(word, {fromWord});
   }
 
-  boardRoot.addEventListener("click", walk.stop, {capture: true});
+  boardRoot.addEventListener("click", stopPlayback, {capture: true});
   picker.addEventListener("change", () => pick(picker.value));
   step.addEventListener("click", () => pick(model.step(word)));
-  document.getElementById("hanoi-goal").addEventListener("click", () => {
-    walk.stop();
-    show(model.goal, model.goal);
-  });
   document.getElementById("hanoi-reset").addEventListener("click", () => {
-    walk.stop();
+    stopPlayback();
     show(initial);
   });
   show(initial);

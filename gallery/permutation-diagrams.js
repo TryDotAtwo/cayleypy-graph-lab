@@ -90,7 +90,7 @@
     if (moved.length && (id === "prefix_cycles" || id === "down_cycles")) {
       bracket(ctx, row.x(moved[0]) - size * .42, row.x(moved.at(-1)) + size * .42, y + size * 1.35, colors.second);
     }
-    const square = id === "coxeter" || id === "larx";
+    const square = id === "coxeter" || id === "larx" || id === "conjugacy_class" || id === "rand_generators";
     before.forEach((value, i) => piece(ctx, value, paths[i], size, square));
   }
 
@@ -214,41 +214,6 @@
     }
   }
 
-  function drawWiring(d) {
-    const {ctx, w, h, n, before, after, edge, id, t, colors} = d;
-    const row = rowMetrics(w, n);
-    const top = h * .31, bottom = h * .70;
-    const size = Math.min(38, row.pitch * .69, h * .17);
-    // An idle diagram compares the goal order to this position. For a move both
-    // rows instead refer to its source and destination.
-    const source = edge ? before : before.map((_, i) => i);
-    const dest = source.map(value => after.indexOf(value));
-    const groups = new Map();
-    let nextGroup = 0;
-    source.forEach((_, i) => {
-      if (groups.has(i)) return;
-      for (let j = i; !groups.has(j); j = dest[j]) groups.set(j, nextGroup);
-      if (dest[i] !== i) nextGroup++;
-    });
-    const wires = [colors.accent, colors.second, colors.muted];
-    const yName = top - size * .9;
-    text(ctx, edge ? "Before" : "Goal", w / 2, yName, 12, colors.muted);
-    text(ctx, edge ? "After" : "Current", w / 2, bottom + size * .94, 12, colors.muted);
-    source.forEach((value, i) => {
-      const x0 = row.x(i), x1 = row.x(dest[i]);
-      ctx.beginPath(); ctx.moveTo(x0, top); ctx.bezierCurveTo(x0, mix(top,bottom,.56), x1, mix(top,bottom,.44), x1, bottom);
-      const color = dest[i] === i ? colors.track : wires[(id === "conjugacy_class" ? groups.get(i) : i) % wires.length];
-      stroke(ctx, color, dest[i] === i ? 1.1 : 2);
-    });
-    source.forEach((value, i) => {
-      const x0 = row.x(i), x1 = row.x(dest[i]);
-      piece(ctx, value, point(x0,top), size * .67, true);
-      const u = edge ? t : 1, smooth = u*u*(3-2*u);
-      const y = top*(1-u)**3 + 3*(1-u)**2*u*mix(top,bottom,.56) + 3*(1-u)*u*u*mix(top,bottom,.44) + bottom*u**3;
-      piece(ctx, value, point(mix(x0,x1,smooth), y), size, true);
-    });
-  }
-
   function drawRings(d) {
     const {ctx, w, h, before, dest, edge, t, graph, colors} = d;
     const hr = graph.hr_layout;
@@ -275,12 +240,19 @@
   }
 
   function draw(p, graph, before, after, progress, edge, preview) {
-    if (preview?.target?.length === after.length) {
+    const id = graph.id;
+    const singleRow = id === "conjugacy_class" || id === "rand_generators";
+    const hasPreview = preview?.target?.length === after.length;
+    if (singleRow && progress >= 1) {
+      if (hasPreview) after = preview.target;
+      before = after;
+      edge = null;
+    } else if (hasPreview) {
       before = after; after = preview.target; edge = preview.edge; progress = 0;
     }
-    const ctx = p.drawingContext, id = graph.id;
+    const ctx = p.drawingContext;
     const colors = palettes[document.documentElement.dataset.theme] || palettes.light;
-    const d = {ctx, graph, id, colors, before, after, edge, t: progress, n: before.length,
+    const d = {ctx, graph, id, colors, before, edge, t: progress, n: before.length,
       dest: before.map(v => after.indexOf(v)), w: p.width, h: p.height};
     ctx.save();
     ctx.lineCap = ctx.lineJoin = "round";
@@ -288,9 +260,11 @@
     else if (id === "top_spin") drawTopSpin(d);
     else if (id === "pancake" || id === "full_reversals") drawPancakes(d);
     else if (id === "block_interchange" || id === "transposons") drawBlocks(d);
-    else if (id === "rand_generators" || id === "conjugacy_class") drawWiring(d);
     else if (graph.visual.theme === "orbit" && id !== "down_cycles") drawCycles(d);
     else drawRow(d);
+    if (singleRow && hasPreview) {
+      text(ctx, "Preview", p.width / 2, p.height * .49 - 39, 12, colors.muted);
+    }
     ctx.restore();
   }
   window.CayleyPermutationDiagrams = {draw};

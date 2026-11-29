@@ -46,5 +46,5 @@
 .overview-note { min-height: 1.3em; color: var(--muted); font: 11px/1.3 var(--mono); text-wrap: pretty; }
 .overview-note.is-preview { color: var(--accent); font-weight: 680; }
 @media (pointer: coarse) {
-  .overview-distance input { height: 34px; }
+  .overview-distance input { height: 44px; }
 }

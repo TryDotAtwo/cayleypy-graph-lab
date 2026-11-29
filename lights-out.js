@@ -142,18 +142,31 @@
   }
   function choose(next) {
     walk.stop();
+    solve.stop();
     commit(next);
   }
+  function nextTowardGoal() {
+    return neighbors(selected).find(state => distance[state] === distance[selected] - 1);
+  }
   const walk = window.PuzzleWalk.mount(panel.querySelector("#lights-walk"), () => {
+    solve.stop();
     commit(selected ^ switches[Math.floor(Math.random() * switches.length)]);
+  });
+  const solve = window.PuzzleSolve.mount(panel.querySelector("#lights-goal"), {
+    beforeStart: walk.stop,
+    advance() {
+      const next = nextTowardGoal();
+      if (next === undefined) return false;
+      commit(next);
+      return selected !== 0;
+    }
   });
   lamps.forEach((lamp, i) => lamp.addEventListener("click", () => choose(selected ^ switches[i])));
   picker.addEventListener("change", () => choose(parseInt(picker.value, 2)));
   step.addEventListener("click", () => {
-    const next = neighbors(selected).find(state => distance[state] === distance[selected] - 1);
+    const next = nextTowardGoal();
     if (next !== undefined) choose(next);
   });
-  panel.querySelector("#lights-goal").addEventListener("click", () => choose(0));
   panel.querySelector("#lights-reset").addEventListener("click", () => choose(initial));
   panel.addEventListener("puzzlehide", () => showPreview(null));
   render();

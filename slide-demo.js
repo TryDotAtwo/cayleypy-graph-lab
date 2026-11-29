@@ -71,9 +71,19 @@
   let width=0, height=0, radius=0, card=0;
   let nodes=new Map();
   const walk=window.PuzzleWalk.mount(document.getElementById('slide-walk'),()=>{
+    solve.stop();
     if (preview) return;
     const moves=adjacent.get(word);
     commit(moves[Math.floor(Math.random()*moves.length)].word);
+  });
+  const solve=window.PuzzleSolve.mount(document.getElementById('slide-goal'),{
+    beforeStart:walk.stop,
+    advance() {
+      const next=nextTowardGoal();
+      if (!next) return false;
+      commit(next);
+      return word!==goal;
+    }
   });
 
   function drawBoard(animate=false) {
@@ -191,7 +201,7 @@
     const delta=arrows[event.key];
     if (!delta) return;
     event.preventDefault();
-    walk.stop();
+    stopPlayback();
     setPreview(null);
     const move=adjacent.get(word).find(m=>m.dx===delta[0] && m.dy===delta[1]);
     if (move) commit(move.word);
@@ -204,9 +214,16 @@
     const next=hit(event);canvas.style.cursor=next?'pointer':'default';setPreview(next);
   });
   canvas.addEventListener('pointerleave',()=>{canvas.style.cursor='';setPreview(null);});
-  function pick(next) {
+  function stopPlayback() {
     walk.stop();
+    solve.stop();
+  }
+  function pick(next) {
+    stopPlayback();
     commit(next);
+  }
+  function nextTowardGoal() {
+    return adjacent.get(word).find(move=>distance.get(move.word)<distance.get(word))?.word;
   }
   canvas.addEventListener('click',event=>{const next=hit(event);if (next) pick(next);});
   track.addEventListener('click',event=>{
@@ -217,15 +234,11 @@
   });
   picker.addEventListener('change',()=>pick(picker.value));
   step.addEventListener('click',()=>{
-    const move=adjacent.get(word).find(m=>distance.get(m.word)<distance.get(word));
-    if (move) pick(move.word);
-  });
-  document.getElementById('slide-goal').addEventListener('click',()=>{
-    walk.stop();
-    commit(goal,true);
+    const next=nextTowardGoal();
+    if (next) pick(next);
   });
   reset.addEventListener('click',()=>{
-    walk.stop();
+    stopPlayback();
     commit(initial,true);
   });
   new ResizeObserver(resize).observe(canvas);

@@ -87,9 +87,9 @@
 .views-actions button:hover:not(:disabled) { background: var(--quiet-bg); }
 .views-actions .views-walk { min-width: 8.1em; }
 .views-actions .views-walk.is-walking { border-color: var(--focus); background: var(--lab-stage, #e6e1f1); }
-:is(#hanoi-step, #slide-step, #lights-step, #knight-step) { color: var(--button-ink); background: var(--ink); border-color: var(--ink); }
-:is(#hanoi-step, #slide-step, #lights-step, #knight-step):hover:not(:disabled) { background: var(--button-hover); }
-:is(#hanoi-step, #slide-step, #lights-step, #knight-step):disabled { opacity: .52; }
+.views-actions .views-goal { color: var(--button-ink); background: var(--ink); border-color: var(--ink); }
+.views-actions .views-goal:hover:not(:disabled) { background: var(--button-hover); }
+.views-actions button:disabled { opacity: .52; }
 #lights-graph { overflow: visible; }
 .lights-edge { stroke: var(--lo-edge, #aca4b7); stroke-width: 1.4; }
 .lights-edge.is-near { stroke: var(--lo-near, #8270a8); stroke-width: 2; }
@@ -166,7 +166,7 @@
   .views-position { gap:5px 8px; }
   .views-position [role="status"] { font-size:11px; }
   .views-actions { gap:5px; }
-  .views-actions button { min-height:40px; padding-inline:9px; font-size:13px; }
+  .views-actions button { min-height:44px; padding-inline:9px; font-size:13px; }
 }
 @media(max-width:560px) {
   .views-intro { grid-template-columns: 1fr; }

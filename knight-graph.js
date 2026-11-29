@@ -234,15 +234,28 @@
     const picker = host.querySelector("#knight-state");
     const walkButton = host.querySelector("#knight-walk");
     const walk = window.PuzzleWalk.mount(walkButton, () => {
+      solver.stop();
       clearTour();
       const legal = neighbors(current);
       commit(legal[Math.floor(Math.random() * legal.length)]);
     });
-    step.addEventListener("click", () => {
-      const step = pathsToGoal.get(key(current)).parent;
-      if (step) choose(step.state);
+    const solver = window.PuzzleSolve.mount(goHome, {
+      beforeStart() {
+        walk.stop();
+        clearTour();
+        revealBoard();
+      },
+      advance() {
+        const next = pathsToGoal.get(key(current)).parent;
+        if (!next) return false;
+        commit(next.state);
+        return next.distance > 0;
+      }
     });
-    goHome.addEventListener("click", () => choose(goal));
+    step.addEventListener("click", () => {
+      const next = pathsToGoal.get(key(current)).parent;
+      if (next) choose(next.state);
+    });
     tourButton.addEventListener("click", () => {
       if (tour && tour.timer !== null) {
         stopTour();
@@ -252,6 +265,7 @@
       }
     });
     reset.addEventListener("click", () => {
+      solver.stop();
       walk.stop();
       clearTour();
       current = initial;
@@ -268,6 +282,7 @@
 
     piece.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
+      solver.stop();
       walk.stop();
       stopTour();
       updateStatus();
@@ -325,6 +340,7 @@
     }
 
     function choose(next) {
+      solver.stop();
       walk.stop();
       clearTour();
       commit(next);
@@ -342,6 +358,7 @@
     }
 
     function startTour() {
+      solver.stop();
       walk.stop();
       clearTour();
       const start = closedTour.findIndex(state => key(state) === key(current));

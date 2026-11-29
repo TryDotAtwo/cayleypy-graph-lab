@@ -18,13 +18,13 @@
   <link rel="stylesheet" href="style.css?v=join-guide-1">
   <link rel="stylesheet" href="lab-modes.css?v=hero-2">
   <link rel="stylesheet" href="project-guide.css?v=theme">
-  <link rel="stylesheet" href="graph-views.css?v=knight-2">
+  <link rel="stylesheet" href="graph-views.css?v=solve-1">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
   <link rel="stylesheet" href="slide-demo.css?v=theme">
   <link rel="stylesheet" href="research.css?v=theme">
   <link rel="stylesheet" href="knight-graph.css?v=6">
-  <link rel="stylesheet" href="gallery/gallery.css?v=puzzle-graph-1">
-  <link rel="stylesheet" href="gallery/overview.css?v=puzzle-graph-1">
+  <link rel="stylesheet" href="gallery/gallery.css?v=side-controls-1">
+  <link rel="stylesheet" href="gallery/overview.css?v=side-controls-1">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -230,7 +230,7 @@
               </div>
               <div class="views-actions">
                 <button id="hanoi-step" type="button" aria-controls="hanoi-graph hanoi-board">Step toward C</button>
-                <button id="hanoi-goal" type="button" aria-controls="hanoi-graph hanoi-board">Go to C</button>
+                <button id="hanoi-goal" class="views-goal" type="button" aria-controls="hanoi-graph hanoi-board">Go to C</button>
                 <button id="hanoi-walk" class="views-walk" type="button" aria-controls="hanoi-graph hanoi-board">Random walk</button>
                 <button id="hanoi-reset" type="button" aria-controls="hanoi-graph hanoi-board">Reset</button>
               </div>
@@ -257,7 +257,7 @@
               </div>
               <div class="views-actions">
                 <button id="slide-step" type="button" aria-controls="slide-graph slide-board">Step toward solved</button>
-                <button id="slide-goal" type="button" aria-controls="slide-graph slide-board">Solve now</button>
+                <button id="slide-goal" class="views-goal" type="button" aria-controls="slide-graph slide-board">Solve</button>
                 <button id="slide-walk" class="views-walk" type="button" aria-controls="slide-graph slide-board">Random walk</button>
                 <button id="slide-reset" type="button" aria-controls="slide-graph slide-board">Reset</button>
               </div>
@@ -287,7 +287,7 @@
               <div class="views-position"><label for="lights-state">Position</label><select id="lights-state"></select><p id="lights-status" role="status"></p></div>
               <div class="views-actions">
                 <button id="lights-step" type="button" aria-controls="lights-graph lights-board">Step toward off</button>
-                <button id="lights-goal" type="button" aria-controls="lights-graph lights-board">Turn all off</button>
+                <button id="lights-goal" class="views-goal" type="button" aria-controls="lights-graph lights-board">Turn all off</button>
                 <button id="lights-walk" class="views-walk" type="button" aria-controls="lights-graph lights-board">Random walk</button>
                 <button id="lights-reset" type="button" aria-controls="lights-graph lights-board">Reset</button>
               </div>
@@ -310,7 +310,7 @@
               <div class="views-position"><label for="knight-state">Position</label><select id="knight-state"></select><p id="knight-status" role="status"></p></div>
               <div class="views-actions">
                 <button id="knight-step" type="button" aria-controls="knight-network knight-board">Step home</button>
-                <button id="knight-go" type="button" aria-controls="knight-network knight-board">Go to a1</button>
+                <button id="knight-go" class="views-goal" type="button" aria-controls="knight-network knight-board">Go to a1</button>
                 <button id="knight-walk" class="views-walk" type="button" aria-controls="knight-network knight-board">Random walk</button>
                 <button id="knight-tour" type="button" aria-controls="knight-network knight-board">Tour all 64 squares</button>
                 <button id="knight-reset" type="button" aria-controls="knight-network knight-board">Reset</button>
@@ -357,6 +357,11 @@
           </header>
           <div class="gallery-deck" id="galleryDeck">
             <div class="gallery-display">
+              <div class="gallery-size" id="nRowLabel" hidden>
+                <label for="nSlider">Size</label>
+                <input type="range" id="nSlider" min="2" max="12" step="1" value="5">
+                <output id="nLabel" for="nSlider" aria-hidden="true">n=5</output>
+              </div>
               <div class="gallery-stage" id="galleryStage">
                 <div class="gallery-position-frame" id="galleryPosition">
                   <div id="p5host" role="group" aria-label="Animated graph state"></div>
@@ -393,7 +398,6 @@
             <details class="gallery-settings" id="toolbar">
               <summary>Animation &amp; parameters</summary>
               <div class="gallery-fields">
-                <label id="nRowLabel" hidden>Size <input type="range" id="nSlider" min="2" max="12" step="1" value="5"><output id="nLabel" for="nSlider">n=5</output></label>
                 <label id="kRowLabel" hidden>Cycle size <input type="range" id="kSlider" min="2" max="12" step="1" value="2"><output id="kLabel" for="kSlider">k=2</output></label>
                 <label>Move duration <input type="range" id="speedSlider" min="0" max="120" value="28"><output id="speedLabel" for="speedSlider">396 ms</output></label>
               </div>
@@ -451,7 +455,6 @@
           <div class="community-links">
             <a class="action light" href="https://dlgt.io/rooms/cayley/">Join the research room</a>
             <a class="action community-guide" href="https://github.com/TryDotAtwo/astra-research-journal#join-the-project"><svg class="icon filled" aria-hidden="true"><use href="#i-github"/></svg>How to join</a>
-            <a class="text-link" href="https://cayleypy.github.io/cayleypy-seminars/">Visit the seminar<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
           </div>
         </div>
         <div class="cat-art"><div class="cat-print"><img src="assets/ai-math-cat.webp" width="588" height="500" loading="lazy" alt="A wizard cat with a wand, a cloud of chalk, and the words AI Math"></div></div>
@@ -486,11 +489,12 @@
   <script src="hanoi-graph.js?v=theme"></script>
   <script src="hanoi-board.js?v=theme"></script>
   <script src="puzzle-walk.js?v=1"></script>
-  <script src="hanoi-demo.js?v=goal-1"></script>
-  <script src="slide-demo.js?v=goal-1"></script>
-  <script src="lights-out.js?v=goal-1"></script>
+  <script src="puzzle-solve.js?v=1"></script>
+  <script src="hanoi-demo.js?v=solve-1"></script>
+  <script src="slide-demo.js?v=solve-1"></script>
+  <script src="lights-out.js?v=solve-1"></script>
   <script src="puzzle-examples.js?v=puzzle-gallery"></script>
-  <script src="knight-graph.js?v=6"></script>
+  <script src="knight-graph.js?v=7"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>
   <script defer src="gallery/cayley_prepare.js?v=paired-1"></script>
@@ -498,7 +502,7 @@
   <script defer src="gallery/exhibit-moves.js?v=paired-1"></script>
   <script defer src="gallery/puzzle_3d.js?v=puzzle-graph-1"></script>
   <script defer src="gallery/state-thumbnails.js?v=1"></script>
-  <script defer src="gallery/permutation-diagrams.js?v=paired-1"></script>
+  <script defer src="gallery/permutation-diagrams.js?v=state-preview-1"></script>
   <script defer src="gallery/overview-model.js?v=distance-1"></script>
   <script defer src="gallery/overview-3d.js?v=1"></script>
   <script defer src="gallery/overview.js?v=puzzle-graph-1"></script>
