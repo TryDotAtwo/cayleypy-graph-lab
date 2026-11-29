@@ -2,24 +2,62 @@
   "use strict";
   const byId = id => document.getElementById(id);
 
-  const community = byId("community");
-  const panel = community.querySelector(".community-panel");
+  const sections = [
+    ["graph-lab", ".pitch", "#experiments"],
+    ["experiments", "#experiments", undefined, ".mode-tabs [role=tab]"],
+    ["project-directions", "#project-directions > .frame"],
+    ["graph-views", "#graph-views > .frame", undefined, ".example-tabs [role=tab]"],
+    ["gallery", ".gallery-intro", ".gallery-lab"],
+    ["research", "#research > .frame"],
+    ["community", ".community-panel"]
+  ].map(([id, first, last = first, tabs]) => ({
+    first: document.querySelector(first),
+    last: document.querySelector(last),
+    targets: [byId(id), ...(tabs ? document.querySelectorAll(tabs) : [])]
+  }));
+  const anchors = new Map(sections.flatMap(({targets}) => targets.map(target => [target.id, target])));
+  const root = document.documentElement;
   const header = document.querySelector(".topbar");
-  function measureCommunityAnchor() {
-    const panelBox = panel.getBoundingClientRect();
+  function measureAnchors() {
     const headerHeight = header.getBoundingClientRect().height;
-    const room = document.documentElement.clientHeight - headerHeight - panelBox.height;
-    const panelTop = headerHeight + (room >= 0 ? room / 2 : 14);
-    // The fragment targets the containing section, before its top padding.
-    const sectionPadding = panelBox.top - community.getBoundingClientRect().top;
-    const pageInset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    community.style.scrollMarginTop = (panelTop - sectionPadding - pageInset) + "px";
+    const pageInset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+    const viewportHeight = root.clientHeight - headerHeight;
+    for (const {first, last, targets} of sections) {
+      const start = first.getBoundingClientRect();
+      const end = last.getBoundingClientRect();
+      const contentTop = Math.min(start.top, end.top);
+      const contentHeight = Math.max(start.bottom, end.bottom) - contentTop;
+      const room = viewportHeight - contentHeight;
+      const desiredTop = headerHeight + (room >= 0 ? room / 2 : 14);
+      for (const target of targets) {
+        // Native scrolling aligns the fragment, which can sit outside the content bounds.
+        const contentOffset = contentTop - target.getBoundingClientRect().top;
+        target.style.scrollMarginTop = (desiredTop - contentOffset - pageInset) + "px";
+      }
+    }
   }
-  const anchorSize = new ResizeObserver(measureCommunityAnchor);
-  anchorSize.observe(panel);
+  const anchorSize = new ResizeObserver(measureAnchors);
   anchorSize.observe(header);
-  window.addEventListener("resize", measureCommunityAnchor);
-  measureCommunityAnchor();
+  for (const {first, last} of sections) {
+    anchorSize.observe(first);
+    anchorSize.observe(last);
+  }
+  window.addEventListener("resize", measureAnchors);
+  measureAnchors();
+
+  function alignSectionHash() {
+    const hash = location.hash;
+    const target = anchors.get(hash.slice(1));
+    if (!target) return;
+    // Let linked tabs and history traversal settle before measuring the destination.
+    requestAnimationFrame(() => {
+      if (location.hash !== hash) return;
+      measureAnchors();
+      target.scrollIntoView({block: "start"});
+    });
+  }
+  window.addEventListener("hashchange", alignSectionHash);
+  document.addEventListener("DOMContentLoaded", alignSectionHash, {once: true});
 
   const dialog = byId("resources");
   const resources = window.CayleyResources;
@@ -49,8 +87,16 @@
     dialog.querySelector(".close").focus({ preventScroll: true });
   }
   document.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const trigger = event.target.closest("a[data-dialog]");
-    if (!trigger || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!trigger) {
+      const link = event.target.closest('a[href^="#"]');
+      if (link && anchors.has(link.hash.slice(1))) {
+        measureAnchors();
+        if (link.hash === location.hash) alignSectionHash();
+      }
+      return;
+    }
     event.preventDefault();
     showResources(trigger.dataset.dialog, trigger);
   });
@@ -67,15 +113,6 @@
   function followHash() {
     const key = location.hash.slice(1);
     if (Object.hasOwn(resources, key)) showResources(key);
-    if (key === "community") {
-      // History traversal may restore an old manual scroll position after
-      // fragment navigation. Resolve the fragment against the current layout.
-      requestAnimationFrame(() => {
-        if (location.hash !== "#community") return;
-        measureCommunityAnchor();
-        community.scrollIntoView({block: "start"});
-      });
-    }
   }
   window.addEventListener("hashchange", followHash);
   followHash();

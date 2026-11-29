@@ -218,7 +218,3 @@
   #slide-board .sl-tray { max-width: calc(var(--views-scene-height) - 10px); }
   .views-controls { padding-block: 8px; }
 }
-
-@media (min-width: 1050px) and (max-height: 850px) {
-  .graph-views { scroll-margin-block-start: calc(20px - var(--section-top-space)); }
-}

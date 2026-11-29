@@ -158,9 +158,6 @@
 }
 #lab-resources a:hover { color: var(--accent); text-decoration-color: currentColor; }
 
-@media (min-width: 951px) {
-  .hero { padding-block: clamp(44px, 4.5vw, 76px); }
-}
 @media (max-width: 1000px) and (min-width: 721px) {
   .hero { grid-template-columns: minmax(0,.84fr) minmax(0,1.16fr); }
   .mode-sheet { padding-inline: 15px; }
