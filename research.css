@@ -1,0 +1,159 @@
+#research .studies {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(18px, 2.2vw, 34px);
+}
+#research .study {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid #cfcec2;
+  border-radius: 16px;
+}
+#research .study-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1008 / 464;
+  object-fit: contain;
+  border-bottom: 1px solid #29283922;
+}
+#research .study-copy {
+  padding: clamp(18px, 2.1vw, 32px);
+}
+#research .study h3 {
+  margin: 7px 0 8px;
+  font-weight: 660;
+  font-size: clamp(24px, 2.45vw, 40px);
+  line-height: 1.03;
+  letter-spacing: -.055em;
+}
+#research .study p {
+  max-width: 55ch;
+  color: var(--muted);
+  font-size: clamp(16px, 1.17vw, 19px);
+  line-height: 1.44;
+}
+#research .study:hover h3, #research .proof-link:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1.3px;
+  text-underline-offset: .14em;
+}
+#research .training-art {
+  display: grid;
+  place-items: center;
+  background: #d9e8ee;
+  color: #253e4a;
+}
+#research .training-plot {
+  width: 81%;
+  font: 500 clamp(11px, 1.08vw, 17px)/1.2 var(--mono);
+}
+#research .plot-unit {
+  display: block;
+  margin-bottom: 1.3em;
+  font-size: .9em;
+}
+#research .training-row {
+  display: flex;
+  gap: .62em;
+  align-items: center;
+  margin-top: .8em;
+}
+#research .training-row span {
+  width: 32%;
+  flex: none;
+}
+#research .training-row i {
+  width: 49%;
+  height: clamp(10px, 1.65vw, 26px);
+  background: repeating-linear-gradient(-45deg, #bacdd6 0 3px, #526e7e 3px 4px);
+  border: 1px solid #435d6b;
+}
+#research .training-row.trained i {
+  width: 30.305%;
+  background: #3d6279;
+}
+#research .training-row b {
+  font-weight: 600;
+}
+#research .area-art {
+  --cell: clamp(23px, 3.6vw, 53px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(25px, 4vw, 64px);
+  background: #e5dcf0;
+  color: #3a344b;
+}
+#research .lattice-plot {
+  width: calc(3 * var(--cell));
+  height: calc(3 * var(--cell));
+  position: relative;
+  background-image: linear-gradient(to right, #a398b8 1px, transparent 1px),
+                    linear-gradient(to top, #a398b8 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  box-shadow: inset -1px 1px #a398b8;
+}
+#research .lattice-plot i {
+  position: absolute;
+  inset: 0;
+}
+#research .lattice-area {
+  background: repeating-linear-gradient(-45deg, transparent 0 4px, #9a87b6 4px 5px);
+  clip-path: polygon(0% 100%,66.667% 100%,66.667% 33.333%,100% 33.333%,100% 0%,66.667% 0%,66.667% 33.333%,33.333% 33.333%,33.333% 66.667%,0% 66.667%);
+}
+#research .lattice-line { --stroke: linear-gradient(currentColor, currentColor); }
+#research .lattice-line.first {
+  color: #a84434;
+  background: var(--stroke) left bottom / 66.667% 3px,
+              var(--stroke) calc(2 * var(--cell) - 1.5px) bottom / 3px 66.667%,
+              var(--stroke) right calc(var(--cell) - 1.5px) / 33.333% 3px,
+              var(--stroke) right top / 3px 33.333%;
+  background-repeat: no-repeat;
+}
+#research .lattice-line.second {
+  color: #594781;
+  background: var(--stroke) left bottom / 3px 33.333%,
+              var(--stroke) left calc(2 * var(--cell) - 1.5px) / 33.333% 3px,
+              var(--stroke) calc(var(--cell) - 1.5px) var(--cell) / 3px 33.333%,
+              var(--stroke) var(--cell) calc(var(--cell) - 1.5px) / 33.333% 3px,
+              var(--stroke) calc(2 * var(--cell) - 1.5px) top / 3px 33.333%,
+              var(--stroke) right top / 33.333% 3px;
+  background-repeat: no-repeat;
+}
+#research .lattice-key {
+  display: grid;
+  gap: .6em;
+  font: 500 clamp(13px, 1.25vw, 20px)/1.15 var(--mono);
+}
+#research .lattice-key span::before {
+  display: inline-block;
+  margin: 0 .55em .22em 0;
+  width: 1em;
+  height: 3px;
+  background: #a84434;
+  content: "";
+}
+#research .lattice-key span + span::before { background: #594781; }
+#research .lattice-key b { margin-top: .35em; font-weight: 600; }
+#research .proof-link {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-top: 27px;
+  line-height: 1.4;
+}
+#research .proof-link span { color: var(--muted); }
+#research .proof-link strong { font-weight: 620; }
+#research .proof-link .icon { align-self: center; }
+@media (max-width: 700px) {
+  #research .studies { grid-template-columns: 1fr; gap: 18px; }
+  #research .area-art { --cell: clamp(25px, 7.5vw, 43px); }
+  #research .training-plot { font-size: clamp(11px, 2.75vw, 16px); }
+  #research .training-row i { height: 16px; }
+  #research .proof-link { display: block; }
+  #research .proof-link span { display: block; margin-bottom: 3px; }
+  #research .proof-link .icon { width: 1em; height: 1em; margin-left: 5px; vertical-align: -.1em; }
+}

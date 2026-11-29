@@ -1,0 +1,41 @@
+.experiments{border-color:#c3c2b7;background:var(--paper)}
+.experiment-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px;gap:4px;background:#f2f1eb;border-bottom:1px solid #c9c8bd}
+.experiment-choices button{min-height:42px;padding:6px 4px;border-radius:13px;color:#41453e;font-size:clamp(13px,1.06vw,16px);font-weight:600;letter-spacing:-.025em}
+.experiment-choices button[aria-pressed="true"]{background:var(--ink);color:white}
+.experiment-choices button:hover:not([aria-pressed="true"]){background:#e4e4d9}
+.demo-stage{padding:19px 22px 16px;background:#eeeaf9}
+.demo-stage.inward{background-color:#eeebfa;background-image:radial-gradient(#aea4c349 .7px,transparent .85px);background-size:16px 16px}
+.demo-stage.puzzle{background:#f9e7d9}
+.demo-stage.growth{background:#e8eed6}
+.experiment-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.experiment-heading h2{font-size:clamp(20px,1.7vw,26px);line-height:1.08;letter-spacing:-.048em;font-weight:660}
+.figure-stat{font:12px/1.5 var(--mono);letter-spacing:-.025em;white-space:nowrap;color:#484653}
+.experiment-canvas{width:100%;height:clamp(213px,19.5vw,298px);display:block;outline-offset:-4px}
+.figure-caption{color:#48474c;font-size:15px;line-height:1.32;letter-spacing:-.015em}
+.experiment-controls{display:flex;align-items:center;gap:12px;margin-top:12px}
+.experiment-controls button{min-height:46px;touch-action:manipulation}
+.experiment-controls .action{min-width:150px}
+.experiment-controls .action:hover{transform:none}
+.experiment-controls .secondary{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #838179;border-radius:100px;padding:7px 16px;font-size:15px;font-weight:590}
+.experiment-controls .secondary:hover{background:#ffffff80}
+.context-links{display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;padding:7px 21px;background:var(--paper);border-top:1px solid #c9c8bd}
+.context-links a{display:inline-flex;align-items:center;gap:4px;min-height:31px;color:#42463e;font-size:14px;font-weight:570;text-decoration:underline;text-decoration-color:#a9aba2;text-underline-offset:3px}
+.context-links a:hover{color:var(--accent);text-decoration-color:currentColor}
+.context-links .icon{width:12px;height:12px}
+#lab-walks .switches{background:#f2f1ec}
+.hero-actions>.action.primary:hover{color:white}
+@media(min-width:951px){.hero{padding-block:clamp(44px,4.5vw,76px)}}
+@media(max-width:1000px){.experiment-heading{align-items:flex-start;flex-direction:column;gap:3px}.demo-stage{padding:16px}.context-links{padding-inline:16px;gap:0 13px}}
+@media(max-width:720px){
+  .experiment-choices{gap:3px;padding:4px}
+  .experiment-choices button{font-size:13px;border-radius:11px;min-height:44px}
+  .demo-stage{padding:15px 14px 13px}
+  .experiment-canvas{height:clamp(179px,44vw,266px)}
+  .experiment-controls{gap:8px;margin-top:10px}
+  .figure-caption{font-size:14px}
+  .context-links{padding:5px 14px}
+  .context-links a{font-size:13px}
+  .hero-actions .action,.hero-actions .text-link{white-space:nowrap}
+}
+@media(max-width:470px){.experiment-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}.experiment-choices button{min-height:44px}}
+@media(max-width:355px){.experiment-controls .action{min-width:139px;padding-inline:10px}.experiment-controls .secondary{padding-inline:10px}}
