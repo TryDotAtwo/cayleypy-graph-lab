@@ -5,17 +5,18 @@
   const board = byId("board");
   const footer = document.querySelector("body > footer");
   const sections = [
-    ["graph-lab", ".pitch", "#experiments"],
-    ["experiments", "#experiments", undefined, ".mode-tabs [role=tab]"],
-    ["project-directions", "#project-directions > .frame"],
-    ["graph-views", "#graph-views > .frame", undefined, ".example-tabs [role=tab]"],
-    ["gallery", ".gallery-intro", ".gallery-lab"],
-    ["research", "#research > .frame"],
+    ["graph-lab", ".pitch", {last: "#experiments"}],
+    ["experiments", "#experiments", {tabs: ".mode-tabs [role=tab]"}],
+    ["project-directions", "#project-directions > .frame", {heading: "#directions-title"}],
+    ["graph-views", "#graph-views > .frame", {heading: "#views-title", tabs: ".example-tabs [role=tab]"}],
+    ["gallery", ".gallery-intro", {heading: "#gallery-title", last: ".gallery-lab"}],
+    ["research", "#research > .frame", {heading: "#research-title"}],
     ["community", ".community-panel"],
-    ["board", "#board", "body > footer"]
-  ].map(([id, first, last = first, tabs]) => ({
+    ["board", "#board", {last: "body > footer"}]
+  ].map(([id, first, {last = first, tabs, heading} = {}]) => ({
     first: document.querySelector(first),
     last: document.querySelector(last),
+    heading: heading ? document.querySelector(heading) : null,
     targets: [byId(id), ...(tabs ? document.querySelectorAll(tabs) : [])]
   }));
   const anchors = new Map(sections.flatMap(({targets}) => targets.map(target => [target.id, target])));
@@ -26,10 +27,12 @@
     const headerHeight = header.getBoundingClientRect().height;
     const pageInset = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
     const viewportHeight = root.clientHeight - headerHeight;
-    for (const {first, last, targets} of sections) {
+    for (const {first, last, heading, targets} of sections) {
       const start = first.getBoundingClientRect();
       const end = last.getBoundingClientRect();
-      const contentTop = Math.min(start.top, end.top);
+      // The visible heading starts just below the top of its text box.
+      const headingInset = heading ? parseFloat(getComputedStyle(heading).fontSize) * 0.11 : 0;
+      const contentTop = Math.min(start.top, end.top) + headingInset;
       const contentHeight = Math.max(start.bottom, end.bottom) - contentTop;
       const room = viewportHeight - contentHeight;
       const desiredTop = headerHeight + (room >= 0 ? room / 2 : 14);
