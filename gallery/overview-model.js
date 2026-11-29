@@ -11,8 +11,8 @@ window.GalleryOverviewModel = (() => {
     const vertexLimit = Number.isFinite(maxVertices) ?
       Math.max(1, Math.min(DEFAULT_VERTEX_LIMIT, Math.floor(maxVertices))) : DEFAULT_VERTEX_LIMIT;
     // Changing an exhibit can replace its generators while this build is yielding.
-    const {id, kind, generator_names, generator_permutations} = graph;
-    const moves = {id, kind, generator_names, generator_permutations};
+    const {id, kind, generator_names, generator_permutations, puzzle} = graph;
+    const moves = {id, kind, generator_names, generator_permutations, puzzle};
     const degree = ExhibitMoves.available(moves);
     const root = {id: 0, state: start.slice(), depth: 0, parent: -1, generator: -1};
     const nodes = [root];
@@ -49,6 +49,7 @@ window.GalleryOverviewModel = (() => {
           }
           movesExamined++;
           const state = ExhibitMoves.apply(moves, node.state, generator);
+          if (!state) continue;
           const key = stateKey(state);
           const accepted = ids.get(key);
           if (accepted !== undefined) {

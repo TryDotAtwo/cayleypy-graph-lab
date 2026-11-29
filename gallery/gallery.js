@@ -6,7 +6,9 @@
   "use strict";
 
   var DATA = window.__CAYLEY__ || { graphs: [] };
-  var graphs = DATA.graphs || [];
+  const initialParams = new URLSearchParams(location.search);
+  const requestedId = initialParams.get("graph");
+  const graphs = [...DATA.graphs, ...GalleryNativePuzzles.graphs];
   var RW_STORAGE_KEY = "cayley_rw_v1_";
   function loadPersistedWalk(g) {
     if (!g || !g.id) return;
@@ -22,7 +24,7 @@
   }
 
   function savePersistedWalk(g, state = g?.start_state) {
-    if (!g?.id || !state) return;
+    if (!g?.id || !state || g.puzzle) return;
     if (!ExhibitMoves.available(g)) return;
     try {
       var path = knownSolution(g, state);
@@ -34,11 +36,21 @@
   }
 
   graphs.forEach(function (g) {
-    loadPersistedWalk(g);
+    if (!g.renderer) loadPersistedWalk(g);
   });
 
   graphs.forEach(function (g) {
-    if (g.client_engine && window.CayleyClient) {
+    if (g.renderer) {
+      if (g.id === requestedId) {
+        for (const key of ["n", "k"]) {
+          const value = Number(initialParams.get(key));
+          if (Number.isInteger(value) && value >= g.ui[key + "_min"] && value <= g.ui[key + "_max"]) {
+            g.ui[key] = value;
+          }
+        }
+      }
+      materializePuzzle(g);
+    } else if (g.client_engine && window.CayleyClient) {
       CayleyClient.materialize(g);
     } else if (ExhibitMoves.available(g) && g._saved_start_state?.length === g.central_state.flat().length) {
       const stored = ExhibitMoves.replay(g, g._saved_start_state, g._saved_return_moves);
@@ -52,8 +64,6 @@
   var generatorDemoSteps = null;
 
   var graphPicker = document.getElementById("graphPicker");
-  const initialParams = new URLSearchParams(location.search);
-  var requestedId = initialParams.get("graph");
   var gi = Math.max(0, graphs.findIndex(function (graph) { return graph.id === requestedId; }));
   var revision = 0;
   var sizeObserver = null;
@@ -143,7 +153,25 @@
     const onward = knownSolution(graph, trace[0].state);
     if (!onward) return;
     const back = ExhibitMoves.reverse(graph, trace);
-    if (back) graph._known_return = back.concat(onward.slice(1));
+    if (!back) return;
+    const joined = back.concat(onward.slice(1));
+    if (!graph.puzzle) {
+      graph._known_return = joined;
+      return;
+    }
+    const entries = new Map();
+    const route = [];
+    for (const step of joined) {
+      const key = stateKeyLocal(step.state);
+      if (entries.has(key)) {
+        const end = entries.get(key) + 1;
+        for (const removed of route.splice(end)) entries.delete(stateKeyLocal(removed.state));
+      } else {
+        entries.set(key, route.length);
+        route.push(step);
+      }
+    }
+    graph._known_return = route;
   }
 
   // Run the search asynchronously and ignore a result after newer user input.
@@ -159,6 +187,12 @@
 
     let steps = knownSolution(graph, start);
     let failure = "The search did not find a path to the goal.";
+    if (graph.puzzle?.solve) {
+      const route = graph.puzzle.solve(start);
+      if (route && (!steps || route.length + 1 < steps.length)) {
+        steps = ExhibitMoves.replay(graph, start, route.map(index => graph.generator_names[index]));
+      }
+    }
     if (!steps && graph.generator_permutations?.length) {
       try {
         const [result] = await CayleyClient.buildFourVariantsAsync(
@@ -243,7 +277,7 @@
   const walkMode = $("walkMode");
   const walkLength = $("rwLen");
   const categories = [
-    ["Puzzles", ["pancake", "top_spin", "hungarian_rings", "rubik_222", "rubik_333", "pyraminx", "mini_pyramorphix"]],
+    ["Puzzles", ["pancake", "top_spin", "hungarian_rings", "rubik_222", "rubik_333", "pyraminx", "mini_pyramorphix", "hanoi", "knight", "sliding_tiles", "lights_out"]],
     ["Rearrangements", ["coxeter", "all_transpositions", "full_reversals", "transposons", "block_interchange", "conjugacy_class", "rand_generators"]],
     ["Cycles & rotations", ["lrx", "lx", "larx", "prefix_cycles", "down_cycles", "consecutive_k_cycles", "increasing_k_cycles", "01i", "all_cycles"]],
     ["Matrix groups", ["heisenberg", "sl_fundamental"]]
@@ -256,6 +290,7 @@
   graphList.setAttribute("role", "group");
   let activeFamily = null;
   let moveButtons = [];
+  let moveCount, moveFilter, noMoveMatches;
   let moveDetail;
   let previewMove = -1;
   const requestedView = initialParams.get("view");
@@ -335,6 +370,7 @@
     var url = new URL(location.href);
     url.hash = "gallery";
     url.searchParams.set("graph", graphs[gi].id);
+    writePuzzleParams(url, activeGraph());
     try { history.replaceState(history.state, "", url); } catch (_) {}
     showGraph();
   }
@@ -353,9 +389,7 @@
     $("galleryPosition").hidden = !puzzle;
     $("galleryOverview").hidden = puzzle;
     $("galleryProjections").hidden = puzzle;
-    for (const button of projectionButtons) {
-      button.setAttribute("aria-pressed", String(button.dataset.overviewProjection === projection));
-    }
+    syncProjectionButtons();
     overview.clearPreview();
     previewGenerator(-1);
     if (puzzle) {
@@ -373,6 +407,13 @@
       if (puzzle || projection === "2d") url.searchParams.delete("projection");
       else url.searchParams.set("projection", projection);
       try { history.replaceState(history.state, "", url); } catch (_) {}
+    }
+  }
+
+  function syncProjectionButtons() {
+    for (const button of projectionButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.overviewProjection === projection));
+      if (button.dataset.overviewProjection === "2d") button.textContent = activeGraph().puzzle ? "Net" : "2D";
     }
   }
   $("viewPosition").addEventListener("click", () => setView("puzzle"));
@@ -423,6 +464,7 @@
     const base = currentState();
     if (!base.length) return;
     const next = ExhibitMoves.apply(graph, base, genIdx);
+    if (!next) return;
     const edge = graph.generator_names[genIdx];
     commitTrace(graph, [{state: base, edge: null}, {state: next, edge}]);
   }
@@ -488,7 +530,26 @@
       return;
     }
     const next = ExhibitMoves.apply(graph, state, id);
-    moveDetail.textContent = ExhibitMoves.describe(graph, id, state, next);
+    moveDetail.textContent = next ? ExhibitMoves.describe(graph, id, state, next) : "";
+  }
+
+  function syncLegalMoves(graph, state) {
+    const legal = new Set(ExhibitMoves.legal(graph, state));
+    const query = moveFilter?.value.trim().toLowerCase() || "";
+    const focused = moveButtons.indexOf(document.activeElement);
+    const matches = [];
+    for (const [index, button] of moveButtons.entries()) {
+      const visible = legal.has(index) && button.textContent.toLowerCase().includes(query);
+      button.parentElement.hidden = !visible;
+      if (visible) matches.push(index);
+    }
+    moveCount.textContent = " · " + legal.size;
+    if (noMoveMatches) noMoveMatches.hidden = matches.length > 0 || !query;
+    if (previewMove >= 0 && !legal.has(previewMove)) previewMove = -1;
+    if (focused >= 0 && !matches.includes(focused)) {
+      const next = matches.find(index => index > focused) ?? matches.at(-1);
+      (moveButtons[next] ?? moveFilter)?.focus({preventScroll: true});
+    }
   }
 
   function renderRail() {
@@ -497,10 +558,10 @@
     if (!g) return;
     const count = ExhibitMoves.available(g);
     moveButtons = [];
+    moveFilter = noMoveMatches = null;
     const heading = document.createElement("h4");
-    const movesCount = document.createElement("small");
-    movesCount.textContent = " · " + count;
-    heading.append("Legal moves", movesCount);
+    moveCount = document.createElement("small");
+    heading.append("Legal moves", moveCount);
     rail.append(heading);
     var ol = document.createElement("ol");
     ol.className = "gens-ol";
@@ -523,29 +584,25 @@
     });
     if (count > 20) {
       const filter = document.createElement("input");
+      moveFilter = filter;
       filter.className = "move-filter";
       filter.type = "search";
       filter.placeholder = "Filter moves";
       filter.setAttribute("aria-label", "Filter moves");
       const empty = document.createElement("p");
+      noMoveMatches = empty;
       empty.className = "move-detail";
       empty.textContent = "No matching moves.";
       empty.hidden = true;
-      filter.addEventListener("input", () => {
-        let matches = 0;
-        const query = filter.value.trim().toLowerCase();
-        for (const button of moveButtons) {
-          button.parentElement.hidden = !button.textContent.toLowerCase().includes(query);
-          if (!button.parentElement.hidden) matches++;
-        }
-        empty.hidden = matches !== 0;
-      });
+      filter.addEventListener("input", () => syncLegalMoves(g, currentState()));
       rail.append(filter, empty);
     }
     moveDetail = document.createElement("p");
     moveDetail.className = "move-detail";
     rail.append(ol, moveDetail);
+    syncLegalMoves(g, currentState());
     $("prepareCode").textContent = g.prepare_line || "";
+    $("pythonPanel").hidden = !g.prepare_line;
     previewGenerator(-1);
   }
 
@@ -575,7 +632,8 @@
         nSlider.min = String(ui.n_min);
         nSlider.max = String(ui.n_max);
         nSlider.value = String(ui.n);
-        nSlider.disabled = !g || !g.client_engine;
+        $("nParamName").textContent = ui.n_name || "Size";
+        nSlider.disabled = !g.renderer && !g.client_engine;
         nLabel.textContent = "n=" + ui.n;
       } else {
         nLab.hidden = true;
@@ -583,7 +641,7 @@
     }
 
     if (baked) {
-      if (ui.show_n === true && g && !g.client_engine && !nNoop) {
+      if (ui.show_n === true && g && !g.client_engine && !g.renderer && !nNoop) {
         baked.hidden = false;
         baked.textContent =
           "n = " +
@@ -627,6 +685,15 @@
         kLab.hidden = true;
       }
     }
+    $("puzzleKRow").hidden = !g.renderer;
+    if (g.renderer) {
+      const slider = $("puzzleKSlider");
+      slider.min = String(ui.k_min);
+      slider.max = String(ui.k_max);
+      slider.value = String(ui.k);
+      $("kParamName").textContent = ui.k_name;
+      $("puzzleKLabel").textContent = "k=" + ui.k;
+    }
   }
 
   function syncStepUi() {
@@ -643,6 +710,7 @@
     if (current && position.length) {
       $("p5host").setAttribute("aria-label", current.title + ". Step " + stepIdx + ". Position " + position.join(", "));
       if (viewMode === "graph") overview.update(current, position);
+      if (current.puzzle) syncLegalMoves(current, position);
       syncPositionStatus();
       previewGenerator(previewMove);
     }
@@ -666,6 +734,7 @@
     stopPlayback();
 
     previewMove = -1;
+    syncProjectionButtons();
     updateGraphHeading();
     renderRail();
     syncStepUi();
@@ -849,7 +918,9 @@
     var steps = [{ state: st.slice(), edge: null }];
     var names = g.generator_names || [];
     for (var i = 0; i < ExhibitMoves.available(g); i++) {
-      st = ExhibitMoves.apply(g, st, i);
+      const next = ExhibitMoves.apply(g, st, i);
+      if (!next) continue;
+      st = next;
       steps.push({ state: st.slice(), edge: names[i] || "g" + i });
     }
     rememberReturn(g, steps);
@@ -879,6 +950,18 @@
     graph.path_gen_ids = path ? path.slice(1).map(step => graph.generator_names.indexOf(step.edge)) : null;
     graph.path_string = path ? path.slice(1).map(step => step.edge).join(".") : null;
     graph._play_solution_cache = null;
+  }
+
+  function materializePuzzle(graph) {
+    const steps = GalleryNativePuzzles.materialize(graph);
+    setStart(graph, graph.puzzle.start, steps);
+  }
+
+  function writePuzzleParams(url, graph) {
+    for (const key of ["n", "k"]) {
+      if (graph.puzzle) url.searchParams.set(key, graph.ui[key]);
+      else url.searchParams.delete(key);
+    }
   }
 
   function syncWalkControls() {
@@ -929,8 +1012,19 @@
       const length = walkLength.valueAsNumber;
       const seed = globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] ??
         Math.floor(Math.random() * 0x100000000);
-      const trace = CayleyClient.randomWalkTrace(start, graph.generator_names, seed, length,
-        (state, index) => ExhibitMoves.apply(graph, state, index));
+      let trace;
+      if (graph.puzzle) {
+        trace = [{state: start, edge: null}];
+        for (let i = 0; i < length; i++) {
+          const from = trace.at(-1).state;
+          const legal = ExhibitMoves.legal(graph, from);
+          const move = legal[Math.floor(Math.random() * legal.length)];
+          trace.push({state: ExhibitMoves.apply(graph, from, move), edge: graph.generator_names[move]});
+        }
+      } else {
+        trace = CayleyClient.randomWalkTrace(start, graph.generator_names, seed, length,
+          (state, index) => ExhibitMoves.apply(graph, state, index));
+      }
       const end = trace.at(-1).state;
       rememberReturn(graph, trace);
       showWalkPosition(end, end, null, false);
@@ -945,7 +1039,8 @@
     setSolverStatus("Random walk running…", "search");
     function advance() {
       const from = currentState();
-      const move = Math.floor(Math.random() * moves);
+      const legal = ExhibitMoves.legal(graph, from);
+      const move = legal[Math.floor(Math.random() * legal.length)];
       const state = ExhibitMoves.apply(graph, from, move);
       const edge = graph.generator_names[move];
       randomWalkTrace.push({state, edge});
@@ -963,7 +1058,12 @@
     stopSweep();
     graph._play_solution_cache = null;
     graph._known_return = null;
-    CayleyClient.materialize(graph);
+    if (graph.renderer) {
+      materializePuzzle(graph);
+      const url = new URL(location.href);
+      writePuzzleParams(url, graph);
+      try { history.replaceState(history.state, "", url); } catch (_) {}
+    } else CayleyClient.materialize(graph);
     generatorDemoSteps = null;
     stepIdx = 0;
     resetAnim();
@@ -976,7 +1076,7 @@
 
   $("nSlider").addEventListener("input", event => {
     const graph = activeGraph();
-    if (graph?.client_engine !== "browser" || !graph.ui?.show_n) return;
+    if ((!graph.renderer && graph.client_engine !== "browser") || !graph.ui?.show_n) return;
     graph.ui.n = Number(event.target.value);
     if (hasCycleSize(graph)) graph.ui.k = Math.min(graph.ui.k ?? 2, cycleSizeMax(graph));
     rebuildGraph(graph);
@@ -986,6 +1086,13 @@
     const graph = activeGraph();
     if (!hasCycleSize(graph)) return;
     graph.ui.k = Math.min(Number(event.target.value), cycleSizeMax(graph));
+    rebuildGraph(graph);
+  });
+
+  $("puzzleKSlider").addEventListener("input", event => {
+    const graph = activeGraph();
+    if (!graph.renderer) return;
+    graph.ui.k = Number(event.target.value);
     rebuildGraph(graph);
   });
 
@@ -1218,7 +1325,13 @@
           target: ExhibitMoves.apply(g2, s1, previewMove)
         } : null;
         p.clear();
-        if (g2.kind === "permutation") {
+        if (g2.renderer) {
+          const state = preview?.target ?? s1;
+          const dark = document.documentElement.dataset.theme === "dark";
+          g2.renderer.draw(p.drawingContext, state, p.width, p.height, g2.ui, {
+            dark, before: preview ? null : s0, progress: t, previous: preview ? null : s0, t
+          });
+        } else if (g2.kind === "permutation") {
           drawPermTheme(p, g2.visual?.theme || "bars", s0, s1, t, edge, preview);
         } else if (g2.kind === "matrix") {
           if (preview) drawMatrixTheme(p, s1, preview.target, preview.edge, true);

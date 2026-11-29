@@ -1,3 +1,20 @@
+#example-hanoi-panel {
+  --hanoi-edge-gold: #96661c;
+  --hanoi-edge-blue: #4d63a4;
+  --hanoi-edge-teal: #286f69;
+  --hanoi-edge-violet: #77539d;
+  --hanoi-edge-green: #47783b;
+  --hanoi-edge-coral: #b94c39;
+}
+:root[data-theme="dark"] #example-hanoi-panel {
+  --hanoi-edge-gold: #eeb255;
+  --hanoi-edge-blue: #899edf;
+  --hanoi-edge-teal: #56c8c0;
+  --hanoi-edge-violet: #c1a3eb;
+  --hanoi-edge-green: #9fcb75;
+  --hanoi-edge-coral: #ed8869;
+}
+
 .hn-board {
   display: grid;
   align-content: center;

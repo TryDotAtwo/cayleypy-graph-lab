@@ -1,22 +1,28 @@
 (() => {
   'use strict';
 
-  const pegs = ['A', 'B', 'C'];
-  const names = ['large gold', 'medium blue', 'small coral'];
   // Each disk has its own upper and lower lacquer tones.
-  const colors = [
-    ['#ffce77', '#eeb255', '#cc863c', '#9e652f'],
-    ['#a5b7f3', '#899edf', '#667fc2', '#4d63a4'],
-    ['#ffab86', '#ed8869', '#d56649', '#aa503d']
-  ];
-  const radii = [59, 45, 31], rodTop = 45, floorY = 140, thick = 16;
+  const finishes = {
+    gold: ['#ffce77', '#eeb255', '#cc863c', '#9e652f'],
+    blue: ['#a5b7f3', '#899edf', '#667fc2', '#4d63a4'],
+    teal: ['#93e4d9', '#56c8c0', '#36978f', '#286f69'],
+    violet: ['#dbc1f6', '#c1a3eb', '#9975c6', '#77539d'],
+    green: ['#c4e595', '#9fcb75', '#72a658', '#47783b'],
+    coral: ['#ffab86', '#ed8869', '#d56649', '#aa503d']
+  };
+  const rodTop = 45, floorY = 140;
+  const pegs = ['A', 'B', 'C'];
   const pegX = peg => (pegs.indexOf(peg) + .5) * 140;
   const smooth = t => t*t*(3-2*t);
   const blend = (a,b,t) => a+(b-a)*t;
-  const stackAt = (word, peg, skip=-1) => [0,1,2].filter(d => word[d]===peg && d!==skip);
-  const restingY = (word, disk) => floorY-thick*(stackAt(word,word[disk]).indexOf(disk)+1);
 
-  function mount(root, {onMove} = {}) {
+  function mount(root, model, {onMove} = {}) {
+    const {size, disks, moves} = model;
+    const thick=Math.min(16,78/size);
+    const radii=disks.map((_,i)=>59-28*i/Math.max(1,size-1));
+    const indices=Array.from(disks.keys());
+    const stackAt=(word,peg,skip=-1)=>indices.filter(d=>word[d]===peg && d!==skip);
+    const restingY=(word,disk)=>floorY-thick*(stackAt(word,word[disk]).indexOf(disk)+1);
     const field=document.createElement('div');
     field.className='hn-playfield';
     const art=document.createElement('canvas');
@@ -44,7 +50,7 @@
     root.classList.add('hn-board');
     root.replaceChildren(field);
     const ctx=art.getContext('2d'), motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let word='AAA', preview=null, selected=null, animation=null, frame=0, width=0, height=0, disposed=false;
+    let word=model.initial, preview=null, selected=null, animation=null, frame=0, width=0, height=0, disposed=false;
 
     function paint(now=performance.now()) {
       if (!width || !height || disposed) return;
@@ -82,7 +88,7 @@
         ellipse(x,rodTop,4.4,1.65,'#dfc29d');
       }
       function disk(d,x,y) {
-        const r=radii[d], ry=r*.182, c=colors[d];
+        const r=radii[d], ry=r*.182, c=finishes[disks[d].color];
         const wall=gradient(x-r,y,x+r,y+thick,[[0,c[3]],[.18,c[2]],[.6,c[1]],[1,c[2]]]);
         ctx.fillStyle=wall; ctx.beginPath(); ctx.moveTo(x-r,y);
         ctx.lineTo(x-r,y+thick-1);
@@ -140,15 +146,15 @@
       ctx.setTransform(ratio,0,0,ratio,0,0); paint();
     }
     function sync() {
-      const moves=window.HanoiModel.moves(word);
+      const legalMoves=moves(word);
       for (const button of buttons) {
         const peg=button.dataset.peg, stack=stackAt(word,peg);
-        const destination=selected && moves.some(m=>m.from===selected && m.to===peg);
-        const source=moves.some(m=>m.from===peg);
+        const destination=selected && legalMoves.some(m=>m.from===selected && m.to===peg);
+        const source=legalMoves.some(m=>m.from===peg);
         button.disabled=!source && !destination;
         button.classList.toggle('is-target',Boolean(destination));
         button.setAttribute('aria-pressed',String(selected===peg));
-        const inventory=stack.length ? stack.map(d=>names[d]).join(', ')+', bottom to top' : 'empty';
+        const inventory=stack.length ? stack.map(d=>disks[d].name+' ('+disks[d].color+')').join(', ')+', bottom to top' : 'empty';
         const action=destination ? '. Move here' : selected===peg ? '. Selected' : source ? '. Select top disk' : '';
         button.setAttribute('aria-label','Peg '+peg+', '+inventory+action);
       }
@@ -156,14 +162,14 @@
     function click(event) {
       const button=event.target.closest('button[data-peg]');
       if (!button || button.disabled) return;
-      const peg=button.dataset.peg, moves=window.HanoiModel.moves(word);
+      const peg=button.dataset.peg, legalMoves=moves(word);
       if (selected===peg) { selected=null; sync(); return; }
-      if (selected && moves.some(m=>m.from===selected && m.to===peg)) {
+      if (selected && legalMoves.some(m=>m.from===selected && m.to===peg)) {
         const from=selected;
         selected=null;
         if (onMove) onMove(from,peg);
         sync();
-      } else if (moves.some(m=>m.from===peg)) {
+      } else if (legalMoves.some(m=>m.from===peg)) {
         selected=peg; sync();
       }
     }
@@ -180,15 +186,13 @@
       paint();
     }
     function setState(next,{fromWord}={}) {
-      if (typeof next!=='string' || !/^[ABC]{3}$/.test(next)) throw new RangeError('Invalid Hanoi configuration');
+      if (!moves(next)) throw new RangeError('Invalid Hanoi configuration');
       if (disposed) return;
-      const previous=fromWord ?? word;
-      if (next!==word || previous!==next) {
-        selected=null;
-        const move=typeof previous==='string' && /^[ABC]{3}$/.test(previous)
-          ? window.HanoiModel.moves(previous).find(m=>m.word===next) : null;
-        animation=move && !motion.matches ? {...move,y1:restingY(previous,move.disk),y2:restingY(next,move.disk),started:performance.now()} : null;
-      }
+      selected=null;
+      cancelAnimationFrame(frame);
+      frame=0;
+      const move=moves(fromWord)?.find(m=>m.word===next);
+      animation=move && !motion.matches ? {...move,y1:restingY(fromWord,move.disk),y2:restingY(next,move.disk),started:performance.now()} : null;
       word=next;
       root.dataset.state=word;
       showPreview(null);

@@ -111,6 +111,7 @@
 .gallery-size { display: flex; align-items: center; gap: 12px; min-height: 36px; padding-inline: var(--gallery-pad); border-bottom: 1px solid var(--gallery-edge); background: var(--gallery-surface); color: var(--muted); font-size: 13px; font-weight: 650; }
 .gallery-size input { flex: 1 1 240px; max-width: 240px; height: 32px; margin: 0; }
 .gallery-size output { flex: none; min-width: 3ch; font: 12px/1.2 var(--mono); }
+.gallery-size:has(+ #puzzleKRow:not([hidden])) label, #puzzleKRow label { min-width: 7ch; }
 .gallery-stage { height: var(--gallery-stage-height); background: radial-gradient(var(--gallery-dot) .8px, transparent 1px) center / 17px 17px, var(--gallery-surface); }
 .gallery-position-frame { position: relative; height: 100%; overflow: hidden; }
 .gallery-position-frame #p5host { position: absolute; inset: 0; }
@@ -150,7 +151,7 @@
 .gallery-workspace :is(.main-error,.solver-status--fail) { color: var(--accent); }
 .gallery-fact { margin-block-end: 9px; color: var(--muted); font-size: 14px; line-height: 1.36; }
 .gallery-utilities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
-.gallery-utilities:has(.gallery-about:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gallery-utilities:has(.gallery-about:not([hidden])):has(.gallery-python:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gallery-settings { min-width: 0; padding: 5px var(--gallery-pad); }
 .gallery-settings:not([hidden]) ~ .gallery-settings { border-inline-start: 1px solid var(--line); }
 .gallery-settings summary { padding-block: 10px; font-size: 14px; font-weight: 650; cursor: pointer; }
@@ -178,6 +179,7 @@
     gap: 10px;
     padding: 13px 13px 15px;
   }
+  .gallery-browser:has(#puzzleKRow:not([hidden])) { grid-template-rows: minmax(0, 1fr) repeat(3, auto); }
   .gallery-families {
     display: flex;
     flex-direction: column;
@@ -265,7 +267,7 @@
   .gallery-lab { border-radius: 15px; }
   .gallery-timeline { gap: 7px; }
   .gallery-timeline input { height: 44px; }
-  .gallery-utilities, .gallery-utilities:has(.gallery-about:not([hidden])) { grid-template-columns: 1fr; }
+  .gallery-utilities, .gallery-utilities:has(.gallery-about:not([hidden])):has(.gallery-python:not([hidden])) { grid-template-columns: 1fr; }
   .gallery-settings:not([hidden]) ~ .gallery-settings { border-inline-start: 0; border-block-start: 1px solid var(--line); }
 }
 @media (max-width: 470px) {

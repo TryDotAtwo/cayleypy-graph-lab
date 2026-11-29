@@ -31,18 +31,21 @@
     return {x, y};
   }
 
-  function mount(canvas, {onPick = () => {}, onPreview = () => {}} = {}) {
-    const {words, moves} = window.HanoiModel;
+  function mount(canvas, model, {onPick = () => {}, onPreview = () => {}} = {}) {
+    const {words, moves, size, disks} = model;
+    const gridSpan = 2 ** size - 1;
     const ctx = canvas.getContext("2d");
     const grid = new Map(words.map(word => [word, gridPoint(word)]));
     const adjacent = new Map(words.map(word => [word, new Map(moves(word).map(move => [move.word, move.disk]))]));
+    const smallTriangles = words.filter(word => word.endsWith("A"))
+      .map(word => Array.from(pegs, peg => word.slice(0, -1) + peg));
     const edges = [];
     for (const [word, others] of adjacent) {
       for (const [other, disk] of others) if (word < other) edges.push([word, other, disk]);
     }
     const points = new Map();
-    let word = "AAA", arrival = null, hover = null;
-    let width = 0, height = 0, side = 0, pen = 1, labelSize = 11;
+    let word = model.initial, arrival = null, hover = null;
+    let width = 0, height = 0, side = 0, spacing = 0, pen = 1, labelSize = 11;
 
     function disk(p, radius, color) {
       ctx.beginPath();
@@ -66,16 +69,15 @@
       ctx.lineCap = ctx.lineJoin = "round";
       const colors = palettes[document.documentElement.dataset.theme] || palettes.light;
       const style = getComputedStyle(canvas);
-      const edgeColors = ["large", "medium", "small"].map(size => style.getPropertyValue("--hanoi-edge-" + size).trim());
+      const edgeColors = disks.map(disk => style.getPropertyValue("--hanoi-edge-" + disk.color).trim());
       // Each small filled triangle contains exactly the three positions
-      // available to the smallest disk with the two larger disks held fixed.
+      // available to the smallest disk with every larger disk held fixed.
       ctx.fillStyle = colors.face;
-      for (const large of pegs) for (const middle of pegs) {
+      for (const [a, b, c] of smallTriangles) {
         ctx.beginPath();
-        for (const small of pegs) {
-          const p = points.get(large + middle + small);
-          if (small === "A") ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-        }
+        ctx.moveTo(points.get(a).x, points.get(a).y);
+        ctx.lineTo(points.get(b).x, points.get(b).y);
+        ctx.lineTo(points.get(c).x, points.get(c).y);
         ctx.closePath(); ctx.fill();
       }
       for (const [a, b, disk] of edges) segment(points.get(a), points.get(b), edgeColors[disk], 1.65);
@@ -109,7 +111,7 @@
       ctx.font = "600 " + labelSize + "px ui-monospace, Consolas, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (const peg of pegs) {
-        const corner = points.get(peg.repeat(3));
+        const corner = points.get(peg.repeat(size));
         ctx.fillText(peg, corner.x, corner.y + (peg === "B" ? -1 : 1) * (labelSize * 0.52 + 6.9*pen));
       }
     }
@@ -121,16 +123,19 @@
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       labelSize = Math.max(10, Math.min(13, width * 0.04));
       side = Math.max(1, Math.min(width - 2*labelSize, (height - 2*(labelSize + 11)) / altitude));
-      pen = Math.max(0.72, Math.min(1.35, side / 205));
+      spacing = side / gridSpan;
+      pen = Math.min(Math.max(0.72, Math.min(1.35, side / 205)), spacing / 13);
       for (const [key, {x,y}] of grid) {
-        points.set(key, {x: (width-side)/2 + side*x/14, y: (height+side*altitude)/2 - side*altitude*y/7});
+        points.set(key, {x: (width-side)/2 + spacing*x/2, y: (height+side*altitude)/2 - spacing*altitude*y});
       }
       paint();
     }
     function nearest(event) {
       const box = canvas.getBoundingClientRect();
       const x = event.clientX-box.left, y = event.clientY-box.top;
-      let result = null, best = event.pointerType === "touch" ? Math.min(22, side*0.12) : Math.min(14, side*0.09);
+      const touch = event.pointerType === "touch";
+      let result = null;
+      let best = Math.min(touch ? 22 : 14, side * (touch ? 0.12 : 0.09), spacing * 0.75);
       for (const [key, p] of points) {
         const d = Math.hypot(x-p.x,y-p.y);
         if (d < best) { best = d; result = key; }
@@ -173,6 +178,7 @@
         canvas.removeEventListener("pointermove", move);
         canvas.removeEventListener("pointerleave", leave);
         canvas.removeEventListener("click", pick);
+        canvas.style.removeProperty("cursor");
       }
     };
   }

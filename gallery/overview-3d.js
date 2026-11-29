@@ -58,7 +58,8 @@ window.GalleryOverview3d = (() => {
       const circle = Array.from({length: 49}, (_, i) => [Math.cos(i * TAU / 48), Math.sin(i * TAU / 48)]);
       guides.push(circle.map(([x, y]) => point({x, y, z: 0})), circle.map(([x, z]) => point({x, y: 0, z})));
     }
-    return {points: layout.positions.map(point), center, boundaries, guides};
+    const points = layout.positions.map(point);
+    return {points, center: points[0], boundaries, guides};
   }
 
   return {place, project};

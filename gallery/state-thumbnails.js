@@ -177,7 +177,10 @@
     ctx.translate(x - w / 2, y - h / 2);
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(.45, Math.min(w, h) * .027);
-    if (graph.kind === "matrix") matrix(ctx, state, w, h);
+    if (graph.renderer) graph.renderer.draw(ctx, state, w, h, graph.ui, {
+      dark: document.documentElement.dataset.theme === "dark", labels: false
+    });
+    else if (graph.kind === "matrix") matrix(ctx, state, w, h);
     else if (id === "pancake" || id === "full_reversals") pancakes(ctx, state, w, h, track);
     else if (id === "hungarian_rings") hungarianRings(ctx, graph, state, w, h, track);
     else if (id === "top_spin") topSpin(ctx, state, w, h, track);

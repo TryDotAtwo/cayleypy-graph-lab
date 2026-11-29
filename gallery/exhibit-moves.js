@@ -14,10 +14,12 @@ window.ExhibitMoves = (() => {
   }
 
   function available(graph) {
+    if (graph.puzzle) return graph.puzzle.moves.length;
     return isMatrix(graph) ? graph.generator_names.length : graph.generator_permutations?.length || 0;
   }
 
   function apply(graph, state, id) {
+    if (graph.puzzle) return graph.puzzle.apply(state, id);
     if (!isMatrix(graph)) return CayleyClient.applyPerm(state, graph.generator_permutations[id]);
     const name = graph.generator_names[id];
     const [to, from] = matrixRows[name.replace(/'$/, '')];
@@ -30,6 +32,11 @@ window.ExhibitMoves = (() => {
   }
 
   function reverse(graph, trace) {
+    if (graph.puzzle) {
+      const moves = trace.slice(1).reverse().map(({edge}) =>
+        graph.generator_names[graph.puzzle.inverse(graph.generator_names.indexOf(edge))]);
+      return replay(graph, trace.at(-1).state, moves);
+    }
     if (!isMatrix(graph)) return CayleyClient.reverseTrace(trace, graph.generator_permutations, graph.generator_names);
     const moves = trace.slice(1).reverse().map(({edge}) => edge.endsWith("'") ? edge.slice(0, -1) : edge + "'");
     return replay(graph, trace.at(-1).state, moves);
@@ -41,12 +48,15 @@ window.ExhibitMoves = (() => {
     for (const edge of moves) {
       const id = graph.generator_names.indexOf(edge);
       if (id < 0 || id >= available(graph)) return null;
-      steps.push({state: apply(graph, steps.at(-1).state, id), edge});
+      const state = apply(graph, steps.at(-1).state, id);
+      if (!state) return null;
+      steps.push({state, edge});
     }
     return steps;
   }
 
   function describe(graph, id, state, next) {
+    if (graph.puzzle) return graph.puzzle.describe(id, state, next);
     const name = graph.generator_names[id];
     if (isMatrix(graph)) {
       const [to, from] = matrixRows[name.replace(/'$/, '')];
@@ -72,5 +82,10 @@ window.ExhibitMoves = (() => {
     return `${changed} sticker positions change.`;
   }
 
-  return {available, apply, reverse, replay, describe};
+  function legal(graph, state) {
+    const ids = Array.from({length: available(graph)}, (_, index) => index);
+    return graph.puzzle ? ids.filter(index => apply(graph, state, index)) : ids;
+  }
+
+  return {available, apply, reverse, replay, describe, legal};
 })();

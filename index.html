@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f5">
   <script src="theme.js?v=1"></script>
-  <meta name="description" content="Explore a permutation graph in 2D or 3D, then play the Tower of Hanoi and sliding tiles on their full state graphs.">
+  <meta name="description" content="Explore a permutation graph in 2D or 3D, then play puzzles alongside their state graphs.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="CayleyPy — Big graphs. Short paths.">
   <meta property="og:description" content="See one permutation graph in 2D or 3D. Play the Tower of Hanoi and sliding tiles alongside their state graphs.">
@@ -18,12 +18,12 @@
   <link rel="stylesheet" href="style.css?v=advisors-center-1">
   <link rel="stylesheet" href="lab-modes.css?v=centered-1">
   <link rel="stylesheet" href="project-guide.css?v=section-space-1">
-  <link rel="stylesheet" href="graph-views.css?v=section-space-1">
-  <link rel="stylesheet" href="hanoi-board.css?v=theme">
-  <link rel="stylesheet" href="slide-demo.css?v=theme">
+  <link rel="stylesheet" href="graph-views.css?v=puzzle-size-1">
+  <link rel="stylesheet" href="hanoi-board.css?v=puzzle-size-1">
+  <link rel="stylesheet" href="slide-demo.css?v=puzzle-size-1">
   <link rel="stylesheet" href="research.css?v=theme">
-  <link rel="stylesheet" href="knight-graph.css?v=7">
-  <link rel="stylesheet" href="gallery/gallery.css?v=section-space-1">
+  <link rel="stylesheet" href="knight-graph.css?v=puzzle-size-1">
+  <link rel="stylesheet" href="gallery/gallery.css?v=puzzle-size-1">
   <link rel="stylesheet" href="gallery/overview.css?v=next-layer-1">
 </head>
 <body>
@@ -216,7 +216,7 @@
           <div id="example-hanoi-panel" role="tabpanel" aria-labelledby="example-hanoi" hidden>
             <div class="views-pair">
               <figure class="views-figure views-flat">
-                <figcaption>27 positions</figcaption>
+                <figcaption id="hanoi-graph-caption">27 positions · 39 legal moves</figcaption>
                 <p class="views-note">Preview a dot, or select it to set the board.
                   <span class="hanoi-edge-key" role="group" aria-label="Disk moved along each edge">
                     <span>Large disk</span><span>Medium disk</span><span>Small disk</span>
@@ -232,6 +232,12 @@
             </div>
             <div class="views-controls">
               <div class="views-position">
+                <label class="views-size" for="hanoi-size">Disks
+                  <select id="hanoi-size" aria-controls="hanoi-graph hanoi-board">
+                    <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+                    <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                  </select>
+                </label>
                 <label for="hanoi-state">Position</label>
                 <select id="hanoi-state"><option value="AAA">AAA</option></select>
                 <p id="hanoi-status" role="status">AAA · 7 moves to C</p>
@@ -247,7 +253,7 @@
           <div id="example-slide-panel" role="tabpanel" aria-labelledby="example-slide" hidden>
             <div class="views-pair">
               <figure class="views-figure views-flat">
-                <figcaption>12 positions in a cycle</figcaption>
+                <figcaption id="slide-graph-caption">12 positions in a cycle</figcaption>
                 <p class="views-note">Each position has just two neighbors.</p>
                 <canvas id="slide-graph" role="img" aria-label="Two-by-two sliding puzzle state graph">A cycle of twelve positions linked by slides into the empty square.</canvas>
               </figure>
@@ -259,6 +265,11 @@
             </div>
             <div class="views-controls">
               <div class="views-position">
+                <label class="views-size" for="slide-size">Board
+                  <select id="slide-size" aria-controls="slide-graph slide-board">
+                    <option value="2" selected>2×2</option><option value="3">3×3</option><option value="4">4×4</option>
+                  </select>
+                </label>
                 <label for="slide-state">Position</label>
                 <select id="slide-state"></select>
                 <p id="slide-status" role="status"></p>
@@ -274,13 +285,13 @@
           <div id="example-lights-panel" role="tabpanel" aria-labelledby="example-lights" hidden>
             <div class="views-pair lights-pair">
               <figure class="views-figure views-flat">
-                <figcaption>16 light patterns</figcaption>
-                <p class="views-note">Each column is one press further from all lights off.</p>
+                <figcaption id="lights-graph-caption">16 light patterns</figcaption>
+                <p class="views-note" id="lights-graph-note">Each column is one press further from all lights off.</p>
                 <svg id="lights-graph" viewBox="0 0 338 244" role="group" aria-label="Lights Out state graph"></svg>
               </figure>
               <figure class="views-figure views-spatial">
                 <figcaption>Switch off every light</figcaption>
-                <p class="views-note">Press a lamp to change it and its two neighbors. The diagonal lamp stays as it was.</p>
+                <p class="views-note">Press a lamp to toggle it and the lamps directly beside it.</p>
                 <div id="lights-board" class="lights-board" role="group" aria-label="Four lights">
                   <div class="lights-tray">
                     <button type="button" data-lamp="0" aria-label="Top left lamp" aria-pressed="false"></button>
@@ -292,7 +303,14 @@
               </figure>
             </div>
             <div class="views-controls">
-              <div class="views-position"><label for="lights-state">Position</label><select id="lights-state"></select><p id="lights-status" role="status"></p></div>
+              <div class="views-position">
+                <label class="views-size" for="lights-size">Board
+                  <select id="lights-size" aria-controls="lights-graph lights-board">
+                    <option value="2" selected>2×2</option><option value="3">3×3</option><option value="4">4×4</option>
+                  </select>
+                </label>
+                <label for="lights-state">Position</label><select id="lights-state"></select><p id="lights-status" role="status"></p>
+              </div>
               <div class="views-actions">
                 <button id="lights-step" type="button" aria-controls="lights-graph lights-board">Step toward off</button>
                 <button id="lights-goal" class="views-goal" type="button" aria-controls="lights-graph lights-board">Turn all off</button>
@@ -304,7 +322,7 @@
           <div id="example-knight-panel" role="tabpanel" aria-labelledby="example-knight" data-knight-graph>
             <div class="views-pair knight-pair">
               <figure class="views-figure views-flat">
-                <figcaption>64 squares</figcaption>
+                <figcaption id="knight-graph-caption">64 squares</figcaption>
                 <p class="views-note">Each ring is one move farther from a1. Select a dot to set the board.</p>
                 <svg id="knight-network" viewBox="0 0 276 254" role="group" aria-label="Full eight-by-eight knight graph. Use arrow keys to explore and Enter to select."></svg>
               </figure>
@@ -315,7 +333,16 @@
               </figure>
             </div>
             <div class="views-controls">
-              <div class="views-position"><label for="knight-state">Position</label><select id="knight-state"></select><p id="knight-status" role="status"></p></div>
+              <div class="views-position">
+                <label class="views-size" for="knight-size">Board
+                  <select id="knight-size" aria-controls="knight-network knight-board">
+                    <option value="4">4×4</option><option value="5">5×5</option><option value="6">6×6</option>
+                    <option value="7">7×7</option><option value="8" selected>8×8</option><option value="9">9×9</option>
+                    <option value="10">10×10</option><option value="11">11×11</option><option value="12">12×12</option>
+                  </select>
+                </label>
+                <label for="knight-state">Position</label><select id="knight-state"></select><p id="knight-status" role="status"></p>
+              </div>
               <div class="views-actions">
                 <button id="knight-step" type="button" aria-controls="knight-network knight-board">Step home</button>
                 <button id="knight-go" class="views-goal" type="button" aria-controls="knight-network knight-board">Go to a1</button>
@@ -348,9 +375,14 @@
                 </div>
               </div>
               <div class="gallery-size" id="nRowLabel" hidden>
-                <label for="nSlider">Size</label>
+                <label for="nSlider" id="nParamName">Size</label>
                 <input type="range" id="nSlider" min="2" max="12" step="1" value="5">
                 <output id="nLabel" for="nSlider" aria-hidden="true">n=5</output>
+              </div>
+              <div class="gallery-size" id="puzzleKRow" hidden>
+                <label for="puzzleKSlider" id="kParamName">Columns</label>
+                <input type="range" id="puzzleKSlider" min="2" max="6" step="1" value="2">
+                <output id="puzzleKLabel" for="puzzleKSlider" aria-hidden="true">k=2</output>
               </div>
             </div>
             <div class="gallery-view-controls">
@@ -494,27 +526,32 @@
   <script src="navigation.js?v=board-footer-1"></script>
   <script src="app.js?v=project-link-1"></script>
   <script src="lab-modes.js?v=project-link-1"></script>
-  <script src="hanoi-model.js"></script>
-  <script src="hanoi-graph.js?v=disks-1"></script>
-  <script src="hanoi-board.js?v=theme"></script>
+  <script src="hanoi-model.js?v=puzzle-size-1"></script>
+  <script src="hanoi-graph.js?v=puzzle-size-1"></script>
+  <script src="hanoi-board.js?v=puzzle-size-1"></script>
   <script src="puzzle-walk.js?v=1"></script>
   <script src="puzzle-solve.js?v=1"></script>
-  <script src="hanoi-demo.js?v=solve-1"></script>
-  <script src="slide-demo.js?v=solve-1"></script>
-  <script src="lights-out.js?v=solve-1"></script>
+  <script src="hanoi-demo.js?v=puzzle-size-1"></script>
+  <script src="slide-demo.js?v=puzzle-size-1"></script>
+  <script src="lights-model.js?v=puzzle-size-1"></script>
+  <script src="lights-out.js?v=puzzle-size-1"></script>
   <script src="puzzle-examples.js?v=section-links-1"></script>
-  <script src="knight-graph.js?v=7"></script>
+  <script src="knight-graph.js?v=puzzle-size-1"></script>
   <script defer src="gallery/vendor/p5.min.js"></script>
   <script defer src="gallery/catalog.js?v=paired-1"></script>
   <script defer src="gallery/cayley_prepare.js?v=paired-1"></script>
   <script defer src="gallery/cayley_runtime.js?v=paired-1"></script>
-  <script defer src="gallery/exhibit-moves.js?v=paired-1"></script>
+  <script defer src="gallery/exhibit-moves.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/puzzle-hanoi.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/puzzle-knight.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/puzzle-slide.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/native-puzzles.js?v=puzzle-size-1"></script>
   <script defer src="gallery/puzzle_3d.js?v=puzzle-graph-1"></script>
-  <script defer src="gallery/state-thumbnails.js?v=1"></script>
+  <script defer src="gallery/state-thumbnails.js?v=puzzle-size-1"></script>
   <script defer src="gallery/permutation-diagrams.js?v=state-preview-1"></script>
-  <script defer src="gallery/overview-model.js?v=next-layer-1"></script>
-  <script defer src="gallery/overview-3d.js?v=round-1"></script>
-  <script defer src="gallery/overview.js?v=round-1"></script>
-  <script defer src="gallery/gallery.js?v=sidebar-1"></script>
+  <script defer src="gallery/overview-model.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/overview-3d.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/overview.js?v=puzzle-size-1"></script>
+  <script defer src="gallery/gallery.js?v=puzzle-size-1"></script>
 </body>
 </html>
