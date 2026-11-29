@@ -9,9 +9,6 @@
   const secondary = byId("action-secondary");
   const flatCanvas = byId("shared-graph"), solidCanvas = byId("shared-solid");
   const flatButton = byId("lab-view-2d"), solidButton = byId("lab-view-3d");
-  const infiniteButton = byId("lab-view-infinite"), infinitePanel = byId("lab-infinite");
-  const finiteStage = flatCanvas.parentElement;
-  const finiteControls = primary.parentElement;
   const modes = {
     paths: {
       title: "Find the way to 1234",
@@ -36,7 +33,7 @@
     }
   };
 
-  let mode = "paths", spatial = false, infinite = false;
+  let mode = "paths", spatial = false;
   let word = "4312";
   let startWord = word;
   let layer = model.distance(word);
@@ -94,7 +91,9 @@
       if (selected) panel.setAttribute("aria-labelledby", tab.id);
     }
     panel.dataset.view = mode;
-    setProjection(spatial ? "3d" : "2d");
+    byId("lab-title").textContent = modes[mode].title;
+    setLinks(modes[mode].links);
+    render();
   }
 
   function render() {
@@ -138,28 +137,16 @@
     solid.setView(state);
   }
 
-  function setProjection(next) {
-    infinite = next === "infinite";
-    if (!infinite) spatial = next === "3d";
+  function setProjection(in3D) {
+    spatial = in3D;
     flatCanvas.hidden = spatial;
     solidCanvas.hidden = !spatial;
-    finiteStage.hidden = finiteControls.hidden = byId("lab-caption").hidden = infinite;
-    infinitePanel.hidden = !infinite;
-    flatButton.setAttribute("aria-pressed", String(!infinite && !spatial));
-    solidButton.setAttribute("aria-pressed", String(!infinite && spatial));
-    infiniteButton.setAttribute("aria-pressed", String(infinite));
-    byId("lab-title").textContent = infinite ? "An infinite graph" : modes[mode].title;
-    if (infinite) {
-      byId("lab-status").textContent = "Hyperbolic tiling · {7,3}";
-      setLinks([["Puzzles as graphs", "#graph-views"], ["Graph gallery", "#gallery"]]);
-    } else {
-      setLinks(modes[mode].links);
-      render();
-    }
+    flatButton.setAttribute("aria-pressed", String(!spatial));
+    solidButton.setAttribute("aria-pressed", String(spatial));
+    render();
   }
-  flatButton.addEventListener("click", () => setProjection("2d"));
-  solidButton.addEventListener("click", () => setProjection("3d"));
-  infiniteButton.addEventListener("click", () => setProjection("infinite"));
+  flatButton.addEventListener("click", () => setProjection(false));
+  solidButton.addEventListener("click", () => setProjection(true));
 
   primary.addEventListener("click", () => {
     if (mode === "growth") {

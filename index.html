@@ -16,7 +16,7 @@
   <title>CayleyPy — Big graphs. Short paths.</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ff593c'/%3E%3Cpath d='m7 14 13-8 13 8v13l-13 8-13-8zm0 0 13 8 13-8m-13 8v13m0-29v15' fill='none' stroke='%23222423' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=theme-fit">
-  <link rel="stylesheet" href="lab-modes.css?v=infinite">
+  <link rel="stylesheet" href="lab-modes.css?v=two-projections">
   <link rel="stylesheet" href="project-guide.css?v=theme">
   <link rel="stylesheet" href="graph-views.css?v=puzzle-gallery-2">
   <link rel="stylesheet" href="hanoi-board.css?v=theme">
@@ -97,14 +97,12 @@
               <div id="lab-view" role="group" aria-label="Graph view">
                 <button id="lab-view-2d" type="button" aria-pressed="true" aria-controls="shared-graph">2D</button>
                 <button id="lab-view-3d" type="button" aria-pressed="false" aria-controls="shared-solid">3D</button>
-                <button id="lab-view-infinite" type="button" aria-pressed="false" aria-controls="lab-infinite">Infinite</button>
               </div>
             </div>
             <div class="lab-stage">
               <canvas id="shared-graph" role="img" aria-describedby="lab-caption" aria-label="Adjacent-swap graph centered on 1234">Twenty-four permutations arranged by their distance from 1234.</canvas>
               <canvas id="shared-solid" role="img" aria-describedby="lab-caption" aria-label="3D permutohedron of the same adjacent-swap graph" tabindex="0" hidden>The same twenty-four permutations, with the same edges, form a permutohedron.</canvas>
             </div>
-            <div id="lab-infinite" data-infinite-graph data-depth="4" aria-label="Infinite hyperbolic graph" hidden></div>
             <p id="lab-caption">Each ring is one swap farther from the sorted order.</p>
             <div class="lab-controls">
               <button id="action-primary" type="button" class="action primary">Step toward 1234</button>
@@ -444,7 +442,7 @@
   <script src="project-guide.js"></script>
   <script src="navigation.js?v=1"></script>
   <script src="app.js?v=gallery"></script>
-  <script src="lab-modes.js?v=infinite"></script>
+  <script src="lab-modes.js?v=two-projections"></script>
   <script src="hanoi-model.js"></script>
   <script src="hanoi-graph.js?v=theme"></script>
   <script src="hanoi-board.js?v=theme"></script>
